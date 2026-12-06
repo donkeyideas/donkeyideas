@@ -1,4 +1,4 @@
-import { prisma } from '@donkey-ideas/database';
+import { prisma } from '@donkey-ideas/game-database';
 
 /**
  * Single source of truth for filtering out Apple sandbox / TestFlight

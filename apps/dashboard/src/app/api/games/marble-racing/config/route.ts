@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@donkey-ideas/database';
+import { prisma } from '@donkey-ideas/game-database';
 
 export async function GET(_request: NextRequest) {
   try {

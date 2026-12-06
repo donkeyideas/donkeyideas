@@ -25,7 +25,7 @@
  *      from `sendEachForMulticast` (already captured at dispatch time).
  */
 
-import { prisma } from '@donkey-ideas/database';
+import { prisma } from '@donkey-ideas/game-database';
 import { getFirebaseMessaging } from './firebase-admin';
 
 const BATCH_SIZE = 500; // FCM multicast hard limit

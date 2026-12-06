@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@donkey-ideas/database';
+import { prisma } from '@donkey-ideas/game-database';
 import { getUserByToken } from '@/lib/auth';
 import { getSandboxAwareReport } from '@/lib/sandboxFilter';
 import { cookies } from 'next/headers';

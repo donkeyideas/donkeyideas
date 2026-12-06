@@ -1,4 +1,4 @@
-import { prisma } from '@donkey-ideas/database';
+import { prisma } from '@donkey-ideas/game-database';
 import { verifyPassword, loginSchema } from '@donkey-ideas/auth';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';

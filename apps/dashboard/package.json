@@ -16,6 +16,7 @@
     "@donkey-ideas/auth": "file:../../packages/auth",
     "@donkey-ideas/config": "file:../../packages/config",
     "@donkey-ideas/database": "file:../../packages/database",
+    "@donkey-ideas/game-database": "file:../../packages/game-database",
     "@donkey-ideas/financial-engine": "file:../../packages/financial-engine",
     "@donkey-ideas/ui": "file:../../packages/ui",
     "@google-analytics/data": "^5.2.1",

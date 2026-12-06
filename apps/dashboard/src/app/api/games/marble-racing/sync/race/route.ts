@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@donkey-ideas/database';
+import { prisma } from '@donkey-ideas/game-database';
 import { getGamePlayerByToken, extractGameToken } from '@/lib/game-auth';
 
 /**
@@ -155,19 +155,21 @@ export async function POST(request: NextRequest) {
     const betAmount = isQuickRace ? 0 : Math.max(0, Math.floor(rawBetNum));
     const claimedPayout = isQuickRace ? 0 : Math.max(0, Math.floor(rawPayoutNum));
 
-    // Economic validation
+    // Economic validation (record integrity only).
     if (betAmount > MAX_BET_AMOUNT) {
       return NextResponse.json(
         { error: { message: `Bet exceeds max of ${MAX_BET_AMOUNT}` } },
         { status: 400 },
       );
     }
-    if (betAmount > 0 && claimedPayout > betAmount * MAX_BET_PAYOUT_MULTIPLIER) {
-      return NextResponse.json(
-        { error: { message: `Payout exceeds ${MAX_BET_PAYOUT_MULTIPLIER}x bet cap` } },
-        { status: 400 },
-      );
-    }
+    /* AUDIT FIX #7: we no longer REJECT the whole race record when the claimed
+     * payout exceeds a flat 20x of the stake. That discarded legitimate
+     * high-multiplier (exacta/trifecta) race records — so the win, streak and
+     * race history never reached the server stats — even though the COINS for
+     * those bets are credited (and capped) separately by settle_bet. The
+     * claimed payout is recorded as a stat field below; the ACTUAL coin
+     * movement (netChange) is capped per-mode in the switch that follows, so
+     * nothing can be minted here. */
     // NOTE: the previous "player.coins < betAmount" pre-check was removed.
     // After the gameMode-aware coin-flow fix below, NO mode debits a bet
     // inside this route — quick_race is forced to 0, and every other mode
@@ -204,20 +206,36 @@ export async function POST(request: NextRequest) {
     switch (gameMode) {
       case 'quick_race':
       case 'bet':
+        // Coins handled by settle_bet (server-authoritative, capped). Record only.
         netChange = 0;
         break;
-      case 'season':
       case 'national_race':
       case 'playoff':
       case 'tournament':
       case 'multiplayer_tournament':
-        netChange = claimedPayout;
+        /* AUDIT FIX #4: prizes for these modes are credited EXCLUSIVELY by the
+         * dedicated, capped *_payout economy actions (national_payout,
+         * playoff_payout, tournament_payout, mp_payout), each keyed to a
+         * specific run so they can't be replayed. In legitimate play the app
+         * sends payout=0 here, so this is a no-op; forcing 0 also closes the
+         * "tampered client sends gameMode=tournament, betAmount=0, payout=huge"
+         * mint hole and removes any accidental double-credit. */
+        netChange = 0;
         break;
+      case 'season': {
+        /* Season bettor winnings ARE credited here (season has no dedicated
+         * *_payout action). Cap the actual coin movement at 20x the
+         * server-seen stake; a stake-less (franchise) race credits nothing.
+         * This is what closes AUDIT FIX #4 for the one mode that legitimately
+         * moves coins through this route — a betAmount=0 payout can no longer
+         * mint coins. */
+        const cap = betAmount > 0 ? betAmount * MAX_BET_PAYOUT_MULTIPLIER : 0;
+        netChange = Math.min(Math.max(0, claimedPayout), cap);
+        break;
+      }
       default:
         // Unreachable: VALID_GAME_MODES guard above rejects anything else.
-        // Default to no change rather than guess, so a future mode added to
-        // the enum without updating this switch fails closed (no coin
-        // movement) instead of silently double-counting.
+        // Fail closed (no coin movement) for any future unlisted mode.
         netChange = 0;
         break;
     }

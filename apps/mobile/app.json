@@ -39,7 +39,6 @@
       "router": {
         "root": "./app"
       },
-      "adminApiToken": "wgt_033cd90a55ad7098ac486b4c6df849a3306d3c4cb38f2e13",
       "eas": {
         "projectId": "a611558a-1ab4-45ab-8049-ce2034b1f0f0"
       }

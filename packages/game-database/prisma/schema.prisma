@@ -1,0 +1,567 @@
+// Donkey Marble Racing — standalone game database.
+//
+// Separated out of @donkey-ideas/database so the game's schema, migrations,
+// and data live in their own Supabase project, independent of the master
+// venture-studio business DB. Clean Postgres migration history from the start
+// (no sqlite→postgres provider switch), so `prisma migrate deploy` works.
+//
+// Connection: GAME_DATABASE_URL (Supabase "donkey-marble" project).
+// Use the Transaction pooler (port 6543) with ?pgbouncer=true for serverless.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("GAME_DATABASE_URL") // transaction pooler (6543, pgbouncer) — app runtime
+  directUrl = env("GAME_DIRECT_URL")   // session pooler (5432) — migrations
+}
+
+// ─────────────────────────────────────────────────────────────
+// Admin auth (marble-admin login). Minimal copy of the master
+// User/Session — only what requireAdmin()/login needs. The one
+// admin account (info@donkeyideas.com) is copied over during migration.
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  totpSecret   String?
+  totpEnabled  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions Session[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+// ═══════════════════════════════════════════════════════
+// DONKEY MARBLE RACING — Game Models
+// ═══════════════════════════════════════════════════════
+
+model GamePlayer {
+  id          String  @id @default(cuid())
+  deviceId    String  @unique
+  playerName  String
+  email       String? @unique
+  platform    String  @default("unknown") // ios, android, web
+  appVersion  String?
+  deviceModel String?
+
+  // Geo (captured from Vercel edge headers at register/login time).
+  country String?
+  region  String?
+  city    String?
+
+  // Economy
+  coins      Int     @default(1000)
+  totalSpent Decimal @default(0)
+
+  // Stats
+  totalRaces    Int @default(0)
+  totalWins     Int @default(0)
+  currentStreak Int @default(0)
+  bestStreak    Int @default(0)
+  dailyStreak   Int @default(1)
+
+  // Pass
+  passLevel Int    @default(1)
+  passXp    Int    @default(0)
+  passTier  String @default("free")
+
+  // Status
+  status       String    @default("active")
+  banReason    String?
+  bannedAt     DateTime?
+  bannedBy     String?
+  flagReason   String?
+  lastActiveAt DateTime  @default(now())
+
+  // Push notifications
+  pushToken          String?
+  pushTokenPlatform  String?
+  pushTokenUpdatedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  sessions               GamePlayerSession[]
+  appSessions            GameAppSession[]
+  raceRecords            RaceRecord[]
+  betRecords             BetRecord[]
+  coinTransactions       GameCoinTransaction[]
+  purchases              GamePurchase[]
+  seasonProgress         PlayerSeasonProgress[]
+  supportTickets         SupportTicket[]
+  messages               GameMessage[]
+  announcementDeliveries GameAnnouncementDelivery[]
+
+  @@index([status])
+  @@index([lastActiveAt])
+  @@index([createdAt])
+  @@index([coins])
+  @@index([pushToken])
+  @@index([country])
+  @@map("game_players")
+}
+
+model GamePlayerSession {
+  id        String   @id @default(cuid())
+  playerId  String
+  token     String   @unique
+  deviceId  String
+  platform  String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId])
+  @@map("game_player_sessions")
+}
+
+model GameAppSession {
+  id           String   @id @default(cuid())
+  playerId     String
+  platform     String
+  durationSecs Int
+  startedAt    DateTime
+  endedAt      DateTime
+  createdAt    DateTime @default(now())
+
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, createdAt])
+  @@index([createdAt])
+  @@map("game_app_sessions")
+}
+
+model RaceRecord {
+  id          String @id @default(cuid())
+  playerId    String
+  courseId    String
+  courseTheme String
+  gameMode    String
+
+  finishOrder     Json
+  playerPickId    String?
+  betAmount       Int     @default(0)
+  payout          Int     @default(0)
+  playerPlacement Int     @default(0)
+  won             Boolean @default(false)
+
+  winnerTime  Decimal?
+  modeContext Json?
+
+  racedAt DateTime @default(now())
+
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, racedAt])
+  @@index([racedAt])
+  @@index([gameMode])
+  @@index([courseId])
+  @@map("game_race_records")
+}
+
+model BetRecord {
+  id        String  @id @default(cuid())
+  playerId  String
+  marbleId  String
+  betAmount Int
+  odds      Decimal
+  payout    Int     @default(0)
+  won       Boolean @default(false)
+  placement Int     @default(0)
+
+  placedAt DateTime @default(now())
+
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, placedAt])
+  @@index([marbleId])
+  @@index([placedAt])
+  @@map("game_bet_records")
+}
+
+model GameCoinTransaction {
+  id          String @id @default(cuid())
+  playerId    String
+  type        String
+  amount      Int
+  balance     Int
+  description String
+
+  idempotencyKey String? @unique
+
+  adminId   String?
+  adminNote String?
+
+  createdAt DateTime @default(now())
+
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, createdAt])
+  @@index([type, createdAt])
+  @@index([createdAt])
+  @@map("game_coin_transactions")
+}
+
+model GamePurchase {
+  id                 String    @id @default(cuid())
+  playerId           String
+  productId          String
+  productName        String
+  priceUsd           Decimal
+  coinsGranted       Int       @default(0)
+  platform           String
+  storeTransactionId String?
+  status             String    @default("completed")
+  refundedAt         DateTime?
+
+  purchasedAt DateTime @default(now())
+
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([storeTransactionId])
+  @@index([playerId, purchasedAt])
+  @@index([purchasedAt])
+  @@index([status])
+  @@map("game_purchases")
+}
+
+model PlayerSeasonProgress {
+  id                String  @id @default(cuid())
+  playerId          String
+  seasonNumber      Int
+  mode              String
+  franchiseMarbleId String?
+
+  racesCompleted Int @default(0)
+  betsPlaced     Int @default(0)
+  betsWon        Int @default(0)
+  coinsWagered   Int @default(0)
+  coinsPaid      Int @default(0)
+
+  playoffReached Boolean @default(false)
+  playoffSeed    Int?
+  playoffResult  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([playerId, seasonNumber])
+  @@index([seasonNumber])
+  @@map("game_player_season_progress")
+}
+
+model GameConfig {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+  label String
+  group String
+
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+
+  @@map("game_config")
+}
+
+model GameKpiEntry {
+  id             String   @id @default(cuid())
+  weekOf         DateTime @unique
+  dau            Int
+  d1Retention    Float
+  d7Retention    Float
+  d30Retention   Float
+  sessionsPerDau Float
+  avgSessionSecs Int
+  arpdau         Float
+  rating         Float
+  crashRate      Float
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  @@map("game_kpi_entries")
+}
+
+model SupportTicket {
+  id           String  @id @default(cuid())
+  ticketNumber String  @unique
+  playerId     String
+  playerName   String
+  playerEmail  String?
+  platform     String  @default("unknown")
+
+  subject  String
+  category String
+  priority String @default("low")
+  status   String @default("open")
+
+  assignedTo String?
+  resolution String?
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  resolvedAt DateTime?
+
+  player   GamePlayer      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  messages TicketMessage[]
+
+  @@index([playerId])
+  @@index([status])
+  @@index([priority])
+  @@index([createdAt])
+  @@map("support_tickets")
+}
+
+model TicketMessage {
+  id         String   @id @default(cuid())
+  ticketId   String
+  authorName String
+  authorType String
+  content    String
+  createdAt  DateTime @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@map("ticket_messages")
+}
+
+model AsoKeyword {
+  id            String  @id @default(cuid())
+  store         String
+  keyword       String
+  rank          Int?
+  volume        String?
+  difficulty    Int     @default(0)
+  kei           Int     @default(0)
+  topCompetitor String?
+  relevance     Int     @default(0)
+  intent        String  @default("informational")
+  delta7d       Int?
+
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+
+  @@unique([store, keyword])
+  @@index([store])
+  @@map("aso_keywords")
+}
+
+model AsoStoreSnapshot {
+  id          String   @id @default(cuid())
+  store       String
+  rating      Decimal?
+  reviews     Int      @default(0)
+  installs    String?
+  version     String?
+  lastUpdated String?
+  genre       String?
+  developer   String?
+  rawData     Json?
+
+  fetchedAt DateTime @default(now())
+
+  @@index([store, fetchedAt])
+  @@map("aso_store_snapshots")
+}
+
+model GameAnnouncement {
+  id            String    @id @default(cuid())
+  title         String
+  body          String
+  type          String    @default("info")
+  active        Boolean   @default(true)
+  priority      Int       @default(0)
+  startDate     DateTime  @default(now())
+  endDate       DateTime?
+  targetSegment String?
+  createdBy     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  deliveries GameAnnouncementDelivery[]
+
+  @@index([active, startDate, endDate])
+  @@map("game_announcements")
+}
+
+model GeneratedDeck {
+  id           String   @id @default(cuid())
+  type         String
+  shareToken   String   @unique @default(cuid())
+  title        String
+  html         String
+  dataSnapshot Json
+  generatedBy  String?
+  generatedAt  DateTime @default(now())
+
+  @@index([type, generatedAt(sort: Desc)])
+  @@map("generated_decks")
+}
+
+model GameAnnouncementDelivery {
+  id                String    @id @default(cuid())
+  announcementId    String
+  playerId          String
+  platform          String
+  provider          String    @default("expo")
+  token             String
+  status            String    @default("queued")
+  errorCode         String?
+  errorMessage      String?
+  providerMessageId String?
+  attemptedAt       DateTime  @default(now())
+  deliveredAt       DateTime?
+
+  announcement GameAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  player       GamePlayer       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([announcementId, platform, status])
+  @@index([playerId])
+  @@index([attemptedAt])
+  @@map("game_announcement_deliveries")
+}
+
+model GamePromo {
+  id         String    @id @default(cuid())
+  name       String
+  type       String
+  multiplier Decimal   @default(1.0)
+  config     Json?
+  active     Boolean   @default(true)
+  startDate  DateTime
+  endDate    DateTime?
+  createdBy  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([active, startDate, endDate])
+  @@map("game_promos")
+}
+
+model AdMobDailyMetric {
+  id          String   @id @default(cuid())
+  date        DateTime @db.Date
+  platform    String
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+  earningsUsd Decimal  @default(0) @db.Decimal(10, 4)
+  ecpmUsd     Decimal  @default(0) @db.Decimal(10, 4)
+  matchRate   Float?
+  showRate    Float?
+  syncedAt    DateTime @default(now())
+
+  @@unique([date, platform])
+  @@index([date])
+  @@map("game_admob_daily_metrics")
+}
+
+model GameMessage {
+  id            String    @id @default(cuid())
+  playerId      String
+  title         String
+  body          String
+  type          String    @default("info")
+  coinsAttached Int       @default(0)
+  read          Boolean   @default(false)
+  readAt        DateTime?
+  createdBy     String?
+  createdAt     DateTime  @default(now())
+
+  player GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, read])
+  @@map("game_messages")
+}
+
+model GameABTest {
+  id           String    @id @default(cuid())
+  name         String
+  description  String?
+  variants     Json
+  targetMetric String
+  status       String    @default("draft")
+  trafficPct   Int       @default(100)
+  startDate    DateTime?
+  endDate      DateTime?
+  results      Json?
+  createdBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  assignments GameABTestAssignment[]
+
+  @@map("game_ab_tests")
+}
+
+model GameABTestAssignment {
+  id         String   @id @default(cuid())
+  testId     String
+  playerId   String
+  variant    String
+  assignedAt DateTime @default(now())
+
+  test GameABTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@unique([testId, playerId])
+  @@index([playerId])
+  @@map("game_ab_test_assignments")
+}
+
+model GameTournamentSchedule {
+  id        String    @id @default(cuid())
+  name      String
+  type      String
+  entryFee  Int       @default(0)
+  prizePool Int       @default(0)
+  marbleIds Json?
+  startDate DateTime
+  endDate   DateTime?
+  recurring String?
+  active    Boolean   @default(true)
+  config    Json?
+  createdBy String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([active, startDate])
+  @@map("game_tournament_schedules")
+}
+
+model GameApiLog {
+  id           String   @id @default(cuid())
+  method       String
+  path         String
+  statusCode   Int
+  responseTime Int
+  error        String?
+  playerId     String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([statusCode, createdAt])
+  @@map("game_api_logs")
+}

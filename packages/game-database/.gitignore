@@ -1,0 +1,6 @@
+# Generated Prisma client — regenerated at build time (postinstall + buildCommand).
+# Platform-specific; never commit.
+generated/
+node_modules/
+.env
+.env.local

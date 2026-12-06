@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@donkey-ideas/database';
+import { prisma } from '@donkey-ideas/game-database';
 import { getGamePlayerByToken, extractGameToken } from '@/lib/game-auth';
 
 // XP required to complete a single pass level. Must match the client value

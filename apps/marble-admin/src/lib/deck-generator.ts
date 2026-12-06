@@ -26,7 +26,7 @@
  * the browser's print dialog.
  */
 
-import { prisma } from '@donkey-ideas/database';
+import { prisma } from '@donkey-ideas/game-database';
 import { getSandboxAwareReport } from './sandboxFilter';
 import { CURRENT_BUILDS, APP_NAMES, APP_IDS } from './keyword-playbook';
 

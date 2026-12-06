@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@donkey-ideas/database';
+import { prisma } from '@donkey-ideas/game-database';
 
 /* ------------------------------------------------------------------ */
 /*  Public endpoint — no auth required. Game app fetches this on load. */

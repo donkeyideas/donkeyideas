@@ -17,7 +17,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@donkey-ideas/database';
+import { prisma } from '@donkey-ideas/game-database';
 import { getGamePlayerByToken, extractGameToken } from '@/lib/game-auth';
 import { resolveChallenge } from '@/lib/marble-racing/challenges';
 import {
@@ -66,6 +66,20 @@ interface TransactionResponse {
 
 const DAILY_BONUS_BY_STREAK = [0, 100, 200, 300, 400, 500, 750, 1000]; // index = streak day (1..7+)
 
+/* AUDIT FIX (stale balance on replay): an idempotent replay must return the
+ * player's CURRENT authoritative balance, not the balance snapshot stored on
+ * the original ledger row. Returning the stale snapshot is what made installed
+ * apps display a coin total the player no longer has, then reject their bets
+ * ("Insufficient balance: 500 < 1000"). Every replay branch below now reports
+ * the live balance via this helper. */
+async function currentCoins(playerId: string): Promise<number> {
+  const p = await prisma.gamePlayer.findUnique({
+    where: { id: playerId },
+    select: { coins: true },
+  });
+  return p?.coins ?? 0;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const token = extractGameToken(request);
@@ -103,7 +117,7 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({
         success: true,
-        balance: existing.balance,
+        balance: await currentCoins(player.id),
         transaction: {
           id: existing.id,
           type: existing.type,
@@ -201,7 +215,7 @@ async function claimDaily(
   if (existing) {
     return NextResponse.json({
       success: true,
-      balance: existing.balance,
+      balance: await currentCoins(playerId),
       transaction: {
         id: existing.id,
         type: existing.type,
@@ -394,7 +408,7 @@ async function seasonStarterBonus(
   if (existing) {
     return NextResponse.json({
       success: true,
-      balance: existing.balance,
+      balance: await currentCoins(playerId),
       transaction: {
         id: existing.id,
         type: existing.type,
@@ -508,7 +522,7 @@ async function reconcileClientBalance(
   if (existing) {
     return NextResponse.json({
       success: true,
-      balance: existing.balance,
+      balance: await currentCoins(playerId),
       transaction: {
         id: existing.id,
         type: existing.type,
@@ -648,7 +662,7 @@ async function chargeEntryFee(
   if (existing) {
     return NextResponse.json({
       success: true,
-      balance: existing.balance,
+      balance: await currentCoins(playerId),
       transaction: {
         id: existing.id,
         type: existing.type,
@@ -809,7 +823,7 @@ async function creditPayout(
   if (existing) {
     return NextResponse.json({
       success: true,
-      balance: existing.balance,
+      balance: await currentCoins(playerId),
       transaction: {
         id: existing.id,
         type: existing.type,
@@ -899,7 +913,7 @@ async function chargeMpEntry(
   if (existing) {
     return NextResponse.json({
       success: true,
-      balance: existing.balance,
+      balance: await currentCoins(playerId),
       transaction: {
         id: existing.id,
         type: existing.type,
@@ -993,7 +1007,7 @@ async function creditMpPayout(
   if (existing) {
     return NextResponse.json({
       success: true,
-      balance: existing.balance,
+      balance: await currentCoins(playerId),
       transaction: {
         id: existing.id,
         type: existing.type,
@@ -1062,47 +1076,55 @@ async function placeBet(
     );
   }
 
-  const player = await prisma.gamePlayer.findUnique({
-    where: { id: playerId },
-    select: { coins: true },
-  });
-  if (!player) {
-    return NextResponse.json({ error: { message: 'Player not found' } }, { status: 404 });
-  }
-  if (player.coins < amount) {
-    return NextResponse.json(
-      { error: { message: `Insufficient balance: ${player.coins} < ${amount}` } },
-      { status: 402 },
-    );
-  }
-
   const marbleId = String(payload.marbleId ?? '');
   const courseId = String(payload.courseId ?? '');
   const description = `Bet ${amount} on ${marbleId} - ${courseId}`;
 
-  const newBalance = player.coins - amount;
+  /* AUDIT FIX #9: read balance, verify sufficiency, and debit all INSIDE one
+   * transaction. Previously the balance was read before $transaction, so two
+   * fast concurrent bets could both pass the check against the same stale read
+   * and overdraw the account. The ledger balance snapshot now comes from the
+   * authoritative post-decrement update. */
   const result = await prisma.$transaction(async (tx) => {
+    const player = await tx.gamePlayer.findUnique({
+      where: { id: playerId },
+      select: { coins: true },
+    });
+    if (!player) throw new Error('Player not found');
+    if (player.coins < amount) {
+      throw new Error(`Insufficient balance: ${player.coins} < ${amount}`);
+    }
+    const updated = await tx.gamePlayer.update({
+      where: { id: playerId },
+      data: { coins: { decrement: amount }, lastActiveAt: new Date() },
+      select: { coins: true },
+    });
     const txRow = await tx.gameCoinTransaction.create({
       data: {
         playerId,
         type: 'bet',
         amount: -amount,
-        balance: newBalance,
+        balance: updated.coins,
         description,
         idempotencyKey,
       },
-      select: { id: true, type: true, amount: true, createdAt: true },
-    });
-    await tx.gamePlayer.update({
-      where: { id: playerId },
-      data: { coins: { decrement: amount }, lastActiveAt: new Date() },
+      select: { id: true, type: true, amount: true, createdAt: true, balance: true },
     });
     return txRow;
+  }).catch((err: any) => {
+    const msg = err?.message || 'bet failed';
+    if (msg.startsWith('Insufficient balance')) return { __error: { status: 402, message: msg } } as const;
+    if (msg === 'Player not found') return { __error: { status: 404, message: msg } } as const;
+    throw err;
   });
+
+  if ('__error' in result) {
+    return NextResponse.json({ error: { message: result.__error.message } }, { status: result.__error.status });
+  }
 
   return NextResponse.json({
     success: true,
-    balance: newBalance,
+    balance: result.balance,
     transaction: {
       id: result.id,
       type: result.type,
