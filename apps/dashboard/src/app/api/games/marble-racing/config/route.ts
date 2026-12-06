@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@donkey-ideas/game-database';
 
+// Always read fresh from the DB. Without this, Next.js statically caches this
+// GET at build time, so admin economy changes (daily coin cap, bet tiers,
+// rewards, feature flags, etc.) never reach the app until the next redeploy.
+export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
 export async function GET(_request: NextRequest) {
   try {
     const configs = await prisma.gameConfig.findMany();

@@ -131,7 +131,14 @@ export async function GET(_request: NextRequest) {
       danger: f.key.includes('maintenance') || f.key.includes('disable'),
     }));
 
-    return NextResponse.json({ rewards, betting, features });
+    // ── Limits (Global Caps): max_daily_coins, max_daily_purchases, xp_per_level ──
+    const limits = (grouped['limits'] ?? []).map((l) => ({
+      key: l.key,
+      label: l.label,
+      value: l.value,
+    }));
+
+    return NextResponse.json({ rewards, betting, features, limits });
   } catch (error: any) {
     return NextResponse.json(
       { error: { message: error.message || 'Failed to fetch config' } },

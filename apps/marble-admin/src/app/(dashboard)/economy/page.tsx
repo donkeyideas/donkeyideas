@@ -30,6 +30,7 @@ interface ConfigData {
   rewards: { key: string; label: string; value: string; displayValue: string; pct: number }[];
   betting: { key: string; label: string; value: string; color: string }[];
   features: { key: string; label: string; desc: string; value: boolean; danger?: boolean }[];
+  limits: { key: string; label: string; value: string }[];
 }
 
 interface Recommendation {
@@ -150,7 +151,7 @@ export default function EconomyPage() {
   if (econLoading || configLoading) return <LoadingSpinner />;
 
   const econ = economyRaw ?? { totalCoinsInCirculation: 0, coinsMintedToday: 0, coinsSpentToday: 0, coinsBurnedToday: 0, netCoinFlow: 0, netCoinFlowToday: 0, inflationRate: 0, avgBalance: 0, medianBalance: 0, playerCount: 0, lowBalancePlayers: 0, lowBalancePercent: 0, distribution: [] };
-  const config = configRaw ?? { rewards: [], betting: [], features: [] };
+  const config = configRaw ?? { rewards: [], betting: [], features: [], limits: [] };
   const recommendations = recsRaw?.recommendations ?? {};
 
   const rewards = config.rewards ?? [];
@@ -334,6 +335,7 @@ export default function EconomyPage() {
   const allByKey: Record<string, any> = {};
   for (const r of rewards) allByKey[r.key] = { ...r, _src: 'rewards' };
   for (const b of betting) allByKey[b.key] = { ...b, _src: 'betting' };
+  for (const l of (config.limits ?? [])) allByKey[l.key] = { ...l, _src: 'limits' };
 
   /* Anything not claimed by a section goes here. Surfaces orphans so we
    * can clean them up (or fold them into a section in a follow-up). */
