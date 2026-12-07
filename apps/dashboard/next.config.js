@@ -3,11 +3,24 @@ const nextConfig = {
   reactStrictMode: true,
   transpilePackages: [
     '@donkey-ideas/database',
+    '@donkey-ideas/game-database',
     '@donkey-ideas/ui',
     '@donkey-ideas/auth',
     '@donkey-ideas/config',
     '@donkey-ideas/financial-engine',
   ],
+  experimental: {
+    // The game Prisma client generates to a custom output dir
+    // (packages/game-database/generated/client) that Next's file tracer does
+    // not follow, so the rhel-openssl query-engine binary was never copied into
+    // the serverless game-API functions. Force-include the generated client for
+    // those routes so the engine ships with them.
+    outputFileTracingIncludes: {
+      '/api/games/marble-racing/**': [
+        '../../packages/game-database/generated/client/**/*',
+      ],
+    },
+  },
   eslint: {
     // Warning: This allows production builds to successfully complete even if
     // your project has ESLint errors.

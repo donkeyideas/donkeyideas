@@ -9,8 +9,12 @@
 // Use the Transaction pooler (port 6543) with ?pgbouncer=true for serverless.
 
 generator client {
-  provider = "prisma-client-js"
-  output   = "../generated/client"
+  provider      = "prisma-client-js"
+  output        = "../generated/client"
+  // "native" = the local dev engine; "rhel-openssl-3.0.x" = the Vercel / AWS
+  // Lambda runtime. Without the rhel target the deployed serverless function
+  // throws "could not locate the Query Engine for runtime rhel-openssl-3.0.x".
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
