@@ -771,6 +771,12 @@ async function creditPayout(
   let payout = 0;
   let description = '';
   let naturalKey = '';
+  // #5 anti-cheat: a payout must be tied to a recorded ENTRY for the same
+  // event, so a tampered client can't claim a prize for an event it never
+  // entered. chargeEntryFee writes an entry row even for free (0-fee) events,
+  // so this is safe for those too. Empty = no entry to tie to (playoffs have
+  // no separate entry; they're gated by the seriesId + cap above).
+  let requiredEntryKey = '';
 
   /* Natural idempotency keys per payout so a tampered/buggy client can't
    * replay the same payout with different transport UUIDs to mint coins.
@@ -795,6 +801,11 @@ async function creditPayout(
     payout = Math.round(claimed);
     description = `${cfg.name} payout (round ${round})`;
     naturalKey = `tournament_payout:${playerId}:${id}:${round}`;
+    // The entry fee is keyed on the run's instanceId, but the payout `round` is
+    // encoded as instanceId*100 + (roundIdx+1) (see tournamentPayoutRound in the
+    // app). Recover the entry's round (= instanceId) to find the matching entry.
+    // Old app versions sent round 0 for both, and floor(0/100)=0 still matches.
+    requiredEntryKey = `tournament_entry:${playerId}:${id}:${Math.floor(round / 100)}`;
   } else if (kind === 'national_payout') {
     const id = typeof payload.eventId === 'string' ? payload.eventId : '';
     const placement = Number(payload.placement ?? 0);
@@ -812,6 +823,7 @@ async function creditPayout(
     }
     description = `${cfg.name} payout (placement ${placement})`;
     naturalKey = `national_payout:${playerId}:${id}:${seriesIndex}:${placement}`;
+    requiredEntryKey = `national_entry:${playerId}:${id}:${seriesIndex}`;
   } else {
     // playoff_payout — Phase 4 will replace this with server-side bracket
     // adjudication. Until then we require a seriesId so the natural key
@@ -856,6 +868,25 @@ async function creditPayout(
       replayed: true,
       result: { payout },
     });
+  }
+
+  // #5: require the matching entry before paying out (playoffs skip this —
+  // requiredEntryKey is empty). Entry rows exist for free events too, so this
+  // only blocks a payout with NO entry at all, i.e. a fabricated claim. The
+  // client's sync queue is FIFO, so a real player's entry is always recorded
+  // before its payout.
+  if (requiredEntryKey) {
+    const entry = await prisma.gameCoinTransaction.findUnique({
+      where: { idempotencyKey: requiredEntryKey },
+      select: { id: true },
+    });
+    if (!entry) {
+      console.warn(`[economy] ${kind} REJECTED player=${playerId} no entry (key=${requiredEntryKey})`);
+      return NextResponse.json(
+        { error: { message: 'No entry on record for this event — payout rejected' } },
+        { status: 403 },
+      );
+    }
   }
 
   // Read + write inside the transaction so balance snapshot is consistent.
@@ -1022,6 +1053,20 @@ async function creditMpPayout(
   const payout = Math.round(claimed);
   const description = `${cfg.label} payout (placement ${placement})`;
   const naturalKey = `mp_payout:${playerId}:${lobbyId}:${placement}`;
+
+  // #5 anti-cheat: a payout requires that the player actually ENTERED this
+  // lobby (mp_entry writes a row even for free tiers, so this is safe for them).
+  const mpEntry = await prisma.gameCoinTransaction.findUnique({
+    where: { idempotencyKey: `mp_entry:${playerId}:${lobbyId}` },
+    select: { id: true },
+  });
+  if (!mpEntry) {
+    console.warn(`[economy] mp_payout REJECTED player=${playerId} no entry (lobby=${lobbyId})`);
+    return NextResponse.json(
+      { error: { message: 'No MP entry on record for this lobby — payout rejected' } },
+      { status: 403 },
+    );
+  }
 
   const existing = await prisma.gameCoinTransaction.findUnique({
     where: { idempotencyKey: naturalKey },
