@@ -1,3 +1,5 @@
+const path = require('path');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -8,10 +10,15 @@ const nextConfig = {
   ],
   experimental: {
     // The game Prisma client generates to a custom output dir Next's file tracer
-    // doesn't follow, so the rhel-openssl query-engine binary wasn't bundled.
-    // This whole app is game-facing, so include the generated client everywhere.
+    // doesn't follow in a monorepo (its root defaults to the app dir). Point the
+    // tracing root at the monorepo root and include the generated client (with
+    // the rhel-openssl query engine) in every function — this app is all game.
+    outputFileTracingRoot: path.join(__dirname, '../..'),
     outputFileTracingIncludes: {
-      '**/*': ['../../packages/game-database/generated/client/**/*'],
+      '**/*': [
+        'packages/game-database/generated/client/**/*',
+        '../../packages/game-database/generated/client/**/*',
+      ],
     },
   },
 };
