@@ -165,7 +165,19 @@ export async function POST(request: NextRequest) {
       case 'season_starter_bonus':
         return seasonStarterBonus(player.id, idempotencyKey, payload);
       case 'client_balance_reconciliation':
-        return reconcileClientBalance(player.id, idempotencyKey, payload);
+        // RETIRED. This used to credit coins from a CLIENT-REPORTED balance — a
+        // one-time legacy backfill for pre-fix local-only coin grants. That
+        // migration is drained (5 credits ever across ~300 players, ~0 steady-
+        // state) and fix #1 now keeps balances server-authoritative, so the
+        // action is retired to close the client-trust hole. Respond success with
+        // zero credit so old app versions / direct callers get a clean no-op
+        // instead of free coins.
+        return NextResponse.json({
+          success: true,
+          balance: await currentCoins(player.id),
+          transaction: null,
+          result: { credited: 0, reason: 'retired' },
+        });
       case 'reward_ad':
         return rewardAd(player.id, idempotencyKey, payload);
 
@@ -505,6 +517,17 @@ async function reconcileClientBalance(
   _transportIdempotencyKey: string,
   payload: Record<string, unknown>,
 ): Promise<NextResponse> {
+  // RETIRED — no longer routed (see the client_balance_reconciliation case).
+  // Hard-stopped here so it can never credit coins from a client-reported
+  // balance again even if accidentally re-wired. The original logic is kept
+  // below (unreachable) for historical reference / audit.
+  return NextResponse.json({
+    success: true,
+    balance: await currentCoins(playerId),
+    transaction: null,
+    result: { credited: 0, reason: 'retired' },
+  });
+  // eslint-disable-next-line no-unreachable
   const localBalance = typeof payload.localBalance === 'number' ? payload.localBalance : null;
   if (localBalance === null || !Number.isFinite(localBalance) || localBalance < 0) {
     return NextResponse.json(
