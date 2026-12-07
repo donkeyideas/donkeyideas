@@ -1,8 +1,15 @@
 const path = require('path');
+const { PrismaPlugin } = require('@prisma/nextjs-monorepo-workaround-plugin');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Copies the Prisma query engine (incl. custom-output game client) next to the
+  // server bundle so Vercel/Lambda finds it at runtime (engine-not-found fix).
+  webpack: (config, { isServer }) => {
+    if (isServer) config.plugins = [...config.plugins, new PrismaPlugin()];
+    return config;
+  },
   transpilePackages: [
     '@donkey-ideas/database',
     '@donkey-ideas/game-database',

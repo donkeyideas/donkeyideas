@@ -18,6 +18,7 @@
     "@donkey-ideas/database": "file:../../packages/database",
     "@donkey-ideas/game-database": "file:../../packages/game-database",
     "@donkey-ideas/financial-engine": "file:../../packages/financial-engine",
+    "@prisma/nextjs-monorepo-workaround-plugin": "^5.0.0",
     "@donkey-ideas/ui": "file:../../packages/ui",
     "@google-analytics/data": "^5.2.1",
     "@google-cloud/storage": "^7.19.0",
