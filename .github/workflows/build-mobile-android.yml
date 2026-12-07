@@ -39,6 +39,10 @@ jobs:
         env:
           EXPO_NO_DOTENV: 1
           EXPO_ROUTER_APP_ROOT: ./app
+          # app.config.js reads this and bakes it into extra.adminApiToken, so
+          # the built app authenticates to the admin API (must equal the
+          # server's WIDGET_API_TOKEN). Set as a repo secret in GitHub.
+          ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
 
       - name: Install signing keystore
         run: |
