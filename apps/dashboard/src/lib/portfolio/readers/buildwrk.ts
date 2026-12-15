@@ -14,8 +14,7 @@
 //   pricing_tiers(name, monthly_price)
 import type { ProductReader, ReaderResult, ProductCredentials } from './index';
 import type { UniversalMetrics } from '../types';
-import { isoDaysAgo } from './supabaseRest';
-import { tableReader, closeReader } from './tableReader';
+import { SupabaseReader, isoDaysAgo } from './supabaseRest';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -28,7 +27,7 @@ export const buildwrkReader: ProductReader = async (creds: ProductCredentials): 
   const errors: string[] = [];
   const u: Partial<UniversalMetrics> = {};
   const a: Record<string, unknown> = {};
-  const db = tableReader(creds);
+  const db = new SupabaseReader(creds.url!, creds.key!);
 
   const d1 = isoDaysAgo(1), d7 = isoDaysAgo(7), d28 = isoDaysAgo(28), d56 = isoDaysAgo(56);
   const d0 = isoDaysAgo(0); // start of today UTC — upper bound for "complete days"
@@ -42,8 +41,27 @@ export const buildwrkReader: ProductReader = async (creds: ProductCredentials): 
   u.paidShare = null;
   u.funnelErrorRate = null;        // no per-endpoint error instrumentation here
 
-  // Raw rows through the shared reader (REST or read-only Postgres).
-  const rows = (table: string, select: string, query = '', cap = 50000) => db.rows(table, select, query, cap);
+  // Raw-row fetch helper (the shared SupabaseReader only exposes count/distinct/
+  // sum; activations & pipeline need actual rows). Read-only, paginated like the
+  // helper. Reuses the same base/key the SupabaseReader derives.
+  const base = creds.url!.replace(/^https?:\/\//, '').replace(/^db\./, '').replace(/\/.*$/, '');
+  const restBase = `https://${base}/rest/v1`;
+  const rows = async (table: string, select: string, query = '', cap = 50000): Promise<Record<string, unknown>[]> => {
+    const out: Record<string, unknown>[] = [];
+    const pageSize = 1000;
+    for (let offset = 0; offset < cap; offset += pageSize) {
+      const url = `${restBase}/${table}?select=${select}${query ? `&${query}` : ''}`;
+      const res = await fetch(url, {
+        headers: { apikey: creds.key!, Authorization: `Bearer ${creds.key!}`, Range: `${offset}-${offset + pageSize - 1}` },
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`rows ${table}: HTTP ${res.status} ${await res.text().catch(() => '')}`);
+      const page = (await res.json()) as Record<string, unknown>[];
+      out.push(...page);
+      if (page.length < pageSize) break;
+    }
+    return out;
+  };
 
   // --- acquisition: signups = new companies (a new construction firm onboarding). ---
   try {
@@ -194,8 +212,6 @@ export const buildwrkReader: ProductReader = async (creds: ProductCredentials): 
       }
     }
   } catch (e) { errors.push(`pipeline: ${msg(e)}`); }
-
-  await closeReader(db);
 
   return {
     universal: u,

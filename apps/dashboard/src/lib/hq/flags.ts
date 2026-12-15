@@ -2,9 +2,9 @@
 // Everything here is deterministic. The model (brain.ts) may rewrite the
 // wording of an item and choose which three to rank first; it may not add
 // items, change numbers, or drop anything.
-import type { ProjectMetrics, HealthCheck } from '@/lib/portfolio/types';
-import { productByKey, siteFor, type ProductConfig } from '@/lib/portfolio/config';
-import { credsEnvName } from '@/lib/portfolio/readers';
+import type { ProjectMetrics, HealthCheck } from '@/lib/hq/sources/types';
+import { productByKey, siteFor, type ProductConfig } from '@/lib/hq/sources/config';
+import { credsEnvName } from '@/lib/hq/sources/readers';
 import type { Watch } from './watchdog';
 import type { HqItem, HqProject, ProjectGroup, ProjectStatus } from './types';
 

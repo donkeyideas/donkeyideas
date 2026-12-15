@@ -3,8 +3,8 @@
 // Guards: only products with a read-only Postgres login are queryable, one
 // SELECT/WITH statement at a time, wrapped in a READ ONLY transaction with a
 // 15 s timeout and a 200-row cap, at most 6 tool rounds per question.
-import { productByKey, enabledProducts } from '@/lib/portfolio/config';
-import { PgTableReader } from '@/lib/portfolio/readers/tableReader';
+import { productByKey, enabledProducts } from '@/lib/hq/sources/config';
+import { PgTableReader } from '@/lib/hq/sources/readers/tableReader';
 import { callClaude, HQ_MODEL, withinBudget, type Msg, type Tool, type Block } from './claude';
 import type { HqReport } from './types';
 

@@ -5,8 +5,7 @@
 // keyword in the window (the core product action). Mirrors the Top Viso beacon.
 import type { ProductReader, ReaderResult, ProductCredentials } from './index';
 import type { UniversalMetrics } from '../types';
-import { isoDaysAgo } from './supabaseRest';
-import { tableReader, closeReader } from './tableReader';
+import { SupabaseReader, isoDaysAgo } from './supabaseRest';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -21,7 +20,7 @@ export const topvisoReader: ProductReader = async (creds: ProductCredentials): P
   const errors: string[] = [];
   const u: Partial<UniversalMetrics> = {};
   const a: Record<string, unknown> = {};
-  const db = tableReader(creds);
+  const db = new SupabaseReader(creds.url!, creds.key!);
   const d1 = isoDaysAgo(1), d7 = isoDaysAgo(7), d28 = isoDaysAgo(28), d56 = isoDaysAgo(56);
 
   // Distinct organizations that created an app OR a keyword in [since, now).
@@ -117,8 +116,6 @@ export const topvisoReader: ProductReader = async (creds: ProductCredentials): P
   a.netChurnRate = null;         // needs ordered multi-column daily_mrr_snapshot rows — not via REST reader
   a.organicTraffic28d = null;    // marketing-site sessions live in the central GA4 layer
   a.avgKeywordRank = null;       // needs latest-rank aggregation from keyword_ranks_daily — not via REST reader
-
-  await closeReader(db);
 
   return {
     universal: u,

@@ -3,6 +3,10 @@
   "framework": "nextjs",
   "crons": [
     {
+      "path": "/api/cron/portfolio",
+      "schedule": "0 6 * * *"
+    },
+    {
       "path": "/api/cron/hq?kind=morning",
       "schedule": "0 11 * * *"
     },

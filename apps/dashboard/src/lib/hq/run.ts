@@ -1,10 +1,9 @@
 // HQ run: collect -> watchdog -> flags -> brain -> save -> email.
-// One row per owner per New York day in portfolio_briefings; later runs the
-// same day (refreshes, manual runs) update it. The old Portfolio Agent page
-// keeps working: the June fields are still filled from the same metrics.
+// One row per owner per New York day in its own table, hq_reports; later runs
+// the same day (refreshes, manual runs) update it. HQ never writes to the
+// June Portfolio Agent's table (portfolio_briefings) or any finance table.
 import { prisma } from '@donkey-ideas/database';
-import { collectMetrics } from '@/lib/portfolio/collect';
-import { scoreProject, detectQuietlyBroken, countZones, rankProjects } from '@/lib/portfolio/score';
+import { collectMetrics } from '@/lib/hq/sources/collect';
 import { watchAll } from './watchdog';
 import { build, missingLogins } from './flags';
 import { briefingInput, writeBriefing } from './brain';
@@ -20,8 +19,7 @@ export function headlineFor(count: number) {
 }
 
 export async function latestReport(userId: string): Promise<{ report: HqReport; id: string } | null> {
-  const rows = await prisma.portfolioBriefing.findMany({ where: { userId }, orderBy: { runAt: 'desc' }, take: 7 }).catch(() => []);
-  const row = rows.find((r) => r.report);
+  const row = await prisma.hqReport.findFirst({ where: { userId }, orderBy: { runAt: 'desc' } }).catch(() => null);
   if (!row) return null;
   return { report: row.report as unknown as HqReport, id: row.id };
 }
@@ -157,31 +155,23 @@ export async function runHq(opts: { userId: string; ownerEmail: string; kind: Ru
     run: { model: ai === 'used' ? model : null, ai, tokensIn, tokensOut, cost, durationMs: Date.now() - t0, steps, notes },
   };
 
-  // 6. Deliver, then save (and keep the June fields filled for the old page).
+  // 6. Deliver, then save.
   if (opts.email) {
     const s0 = Date.now();
     const sent = await sendHqEmail(report, opts.ownerEmail).catch(() => false);
     steps.push({ name: 'Deliver', ms: Date.now() - s0, detail: sent ? 'Email sent' : 'Email not sent (SendGrid not configured)' });
   }
   report.run.durationMs = Date.now() - t0;
-  const scored = rankProjects(collected.metrics.map(scoreProject));
   const dateOnly = new Date(`${today}T00:00:00Z`);
   const data = {
     runAt: new Date(),
-    products: scored as any,
-    headline: `${report.headline.line1} ${report.headline.line2}`,
-    narrative: recommendations.map((r) => `${r.title}. ${r.body}`).join('\n\n') || items.slice(0, 3).map((i) => i.title).join('. '),
-    quietlyBroken: detectQuietlyBroken(scored) as any,
-    zoneCounts: countZones(scored) as any,
-    beaconsReachable: collected.beaconsReachable,
-    beaconsTotal: collected.beaconsTotal,
+    kind: opts.kind,
+    model: report.run.model,
     tokensUsed: tokensIn + tokensOut,
     cost,
-    model: report.run.model || 'none',
-    trigger: opts.kind,
     report: report as any,
   };
-  await prisma.portfolioBriefing.upsert({
+  await prisma.hqReport.upsert({
     where: { userId_date: { userId: opts.userId, date: dateOnly } },
     create: { userId: opts.userId, date: dateOnly, ...data },
     update: data,

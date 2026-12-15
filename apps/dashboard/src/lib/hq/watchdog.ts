@@ -5,8 +5,8 @@
 //     GITHUB_TOKEN optional, needed for private repos)
 //   - Is a Supabase project paused? (SUPABASE_ACCESS_TOKEN optional)
 // Every check is fail-soft: a check that cannot run says "unknown", never throws.
-import type { HealthCheck } from '@/lib/portfolio/types';
-import { enabledProducts, siteFor, type ProductConfig } from '@/lib/portfolio/config';
+import type { HealthCheck } from '@/lib/hq/sources/types';
+import { enabledProducts, siteFor, type ProductConfig } from '@/lib/hq/sources/config';
 
 const TIMEOUT = 10_000;
 

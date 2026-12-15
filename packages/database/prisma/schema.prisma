@@ -37,6 +37,7 @@ model User {
   socialAutomation  SocialMediaAutomation?
   portfolioBriefings PortfolioBriefing[]
   hqItemStates       HqItemState[]
+  hqReports          HqReport[]
 
   @@map("users")
 }
@@ -108,9 +109,6 @@ model PortfolioBriefing {
   model            String   @default("deepseek-chat")
   trigger          String   @default("manual") // "manual" | "cron"
 
-  // HQ report (lib/hq/types.ts HqReport): items, project rows, feed, run log.
-  report Json?
-
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -119,6 +117,28 @@ model PortfolioBriefing {
   @@unique([userId, date]) // one briefing per owner per day (re-runs upsert)
   @@index([userId, runAt])
   @@map("portfolio_briefings")
+}
+
+// HQ: one saved report per owner per New York day (items, project rows, feed,
+// run log). Separate from the June Portfolio Agent's portfolio_briefings.
+model HqReport {
+  id         String   @id @default(cuid())
+  userId     String
+  date       DateTime @db.Date
+  runAt      DateTime @default(now())
+  kind       String   @default("manual") // "morning" | "refresh" | "weekly" | "manual"
+  model      String?
+  tokensUsed Int?
+  cost       Decimal? @default(0)
+  report     Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, runAt])
+  @@map("hq_reports")
 }
 
 // HQ: what Alain did with an item (done or snoozed), keyed by the item's

@@ -6,7 +6,7 @@
 // string. This replaces per-app beacons with one central, credential-driven
 // reader — simpler to operate for a solo portfolio.
 
-import type { UniversalMetrics, ProjectStatus, ReaderExtras } from '../types';
+import type { UniversalMetrics, ProjectStatus } from '../types';
 import { opticrankReader } from './opticrank';
 import { topvisoReader } from './topviso';
 import { goviralReader } from './goviral';
@@ -18,9 +18,6 @@ import { basktballReader } from './basktball';
 import { havanaReader } from './havana';
 import { argufightReader } from './argufight';
 import { kamioiReader } from './kamioi';
-import { bettapeReader } from './bettape';
-import { marbleReader } from './marble';
-import { gameReader } from './games';
 
 export interface ProductCredentials {
   type: 'supabase' | 'postgres';
@@ -35,33 +32,21 @@ export interface ReaderResult {
   definitions: Record<string, string>;
   status: ProjectStatus;
   errors: string[];
-  extras?: ReaderExtras;
 }
 
 export type ProductReader = (creds: ProductCredentials) => Promise<ReaderResult>;
 
-// Resolve a product's credentials from env, most locked-down first:
-//   1. HQ_DB_<CREDKEY>            read-only Postgres login (docs/hq/sql/readonly-role.sql)
-//   2. <KEY>_DATABASE_URL         legacy connection string
-//   3. <KEY>_SUPABASE_URL + _KEY  legacy service-role REST access
-// CREDKEY defaults to the product key; products sharing one database (the
-// Unity games) share one CREDKEY. Returns null when nothing is configured.
-export function credsFor(productKey: string, credsKey?: string): ProductCredentials | null {
-  const C = (credsKey || productKey).toUpperCase().replace(/[^A-Z0-9]/g, '_');
-  const K = productKey.toUpperCase().replace(/[^A-Z0-9]/g, '_');
-  const ro = process.env[`HQ_DB_${C}`];
-  if (ro) return { type: 'postgres', connectionString: ro };
-  const pg = process.env[`${K}_DATABASE_URL`];
-  if (pg) return { type: 'postgres', connectionString: pg };
+// Resolve a product's credentials from env. Naming: <KEY>_SUPABASE_URL +
+// <KEY>_SUPABASE_KEY, or <KEY>_DATABASE_URL. Returns null if none configured.
+export function credsFor(productKey: string): ProductCredentials | null {
+  const K = productKey.toUpperCase();
   const url = process.env[`${K}_SUPABASE_URL`];
   const key = process.env[`${K}_SUPABASE_KEY`];
+  const pg = process.env[`${K}_DATABASE_URL`];
   if (url && key) return { type: 'supabase', url, key };
+  if (pg) return { type: 'postgres', connectionString: pg };
   return null;
 }
-
-/** Which env var HQ reads for a product, for the Engine room and the checklist. */
-export const credsEnvName = (productKey: string, credsKey?: string) =>
-  `HQ_DB_${(credsKey || productKey).toUpperCase().replace(/[^A-Z0-9]/g, '_')}`;
 
 // Map product key → reader. Only products with a reader AND creds are read
 // directly; everything else falls back to GA4 (Layer 1).
@@ -77,10 +62,4 @@ export const READERS: Record<string, ProductReader | undefined> = {
   havana: havanaReader,
   argufight: argufightReader,
   kamioi: kamioiReader,
-  bettape: bettapeReader,
-  marble: marbleReader,
-  'boom-battalion': gameReader('boom-battalion'),
-  'keel-krush': gameReader('keel-krush'),
-  'hold-the-mountain': gameReader('hold-the-mountain'),
-  'underworld-kings': gameReader('underworld-kings'),
 };

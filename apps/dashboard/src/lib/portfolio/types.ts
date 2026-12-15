@@ -70,46 +70,6 @@ export interface BeaconResponse {
   errors: string[];
 }
 
-// ---- HQ additions (optional, every reader may supply them) ----
-
-/** One yes/no fact about whether a product is working. */
-export interface HealthCheck {
-  key: string; // stable id, e.g. 'site', 'database', 'cron:daily-close'
-  label: string; // 'Site', 'Scheduled jobs'
-  state: 'ok' | 'warn' | 'bad' | 'unknown';
-  detail: string; // 'Answered in 380 ms', '3 failed runs since Dec 9'
-  since?: string | null; // ISO time the problem started, when known
-  value?: number | null; // the number behind it, when there is one
-}
-
-/** Something that happened, for the activity feed. */
-export interface ProjectEvent {
-  at: string; // ISO time
-  kind: 'deploy' | 'payment' | 'failure' | 'milestone' | 'signup' | 'build' | 'note';
-  tone: 'good' | 'bad' | 'warn' | 'neutral';
-  text: string;
-}
-
-/** A daily series for the project's primary metric, oldest first. */
-export interface DailySeries {
-  label: string; // 'Signups', 'Installs', 'Players'
-  values: number[]; // one per complete UTC day
-  endsOn: string; // YYYY-MM-DD of the last value
-}
-
-/** Optional HQ fields a reader can return next to the universal metrics. */
-export interface ReaderExtras {
-  daily?: DailySeries | null;
-  health?: HealthCheck[];
-  events?: ProjectEvent[];
-  revenue30d?: number | null; // money actually collected in 30 days, USD
-  activeYesterday?: number | null;
-  /** Free-form facts the briefing may quote, already formatted: [label, value]. */
-  facts?: [string, string][];
-  /** ArguFight-style self-report, when the product writes one. */
-  selfReport?: { at: string; health: string; headline: string; concerns: string[]; positives: string[]; recommendations: string[] } | null;
-}
-
 // ---- Normalized metrics the agent works with internally ----
 // Beacon data + Layer-1 (dashboard-centralized) data, merged. Any field may be
 // null = "no signal" (NOT zero). The scorer must treat null as unknown.
@@ -124,7 +84,6 @@ export interface ProjectMetrics {
   archetypeSignals: Record<string, unknown>;
   definitions: Record<string, string>;
   notes: string[]; // collection warnings (beacon down, partial data, etc.)
-  extras?: ReaderExtras;
 }
 
 // ---- Scored output ----

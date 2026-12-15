@@ -5,7 +5,10 @@ import { Sidebar } from '@/components/dashboard/sidebar';
 import { TopBar } from '@/components/dashboard/top-bar';
 import { AIAssistant } from '@/components/ai/ai-assistant';
 import { ThemeProvider, useTheme } from '@/contexts/theme-context';
+import { usePathname } from 'next/navigation';
+import { HqSidebar } from '@/components/hq/hq-sidebar';
 import { ProjectSwitcher } from '@/components/hq/project-switcher';
+import { isHqPath } from '@/components/hq/mode-switch';
 
 function AppLayoutContent({
   children,
@@ -15,6 +18,9 @@ function AppLayoutContent({
   const [showAIAssistant, setShowAIAssistant] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { theme } = useTheme();
+  // HQ mode (the Classic / HQ switch in the top bar): HQ pages get their own
+  // sidebar; every other page keeps the classic sidebar exactly as it was.
+  const hqMode = isHqPath(usePathname() || '');
 
   // Close sidebar on resize to desktop
   useEffect(() => {
@@ -36,11 +42,15 @@ function AppLayoutContent({
 
   return (
     <div className={`${theme} flex min-h-screen ${themeClasses[theme]}`}>
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      {hqMode ? (
+        <HqSidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      ) : (
+        <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      )}
       <div className="flex-1 min-w-0 lg:ml-60">
         <TopBar onMenuToggle={() => setIsSidebarOpen(true)} />
         <main className="p-3 sm:p-4 lg:p-6">{children}</main>
-        <ProjectSwitcher />
+        {hqMode && <ProjectSwitcher />}
       </div>
 
       {/* Floating AI Assistant Button */}

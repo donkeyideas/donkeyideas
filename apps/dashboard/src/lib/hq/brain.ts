@@ -5,8 +5,8 @@
 // wording per item, the three to rank first, a short line per project, and
 // up to four portfolio-wide recommendations. Anything that references an id
 // that was not in the input is dropped, so the model cannot invent an alert.
-import { contextFor } from '@/lib/portfolio/config';
-import type { ReaderExtras } from '@/lib/portfolio/types';
+import { contextFor } from '@/lib/hq/sources/config';
+import type { ReaderExtras } from '@/lib/hq/sources/types';
 import { callClaude, type Tool } from './claude';
 import type { HqItem, HqProject, RunKind } from './types';
 

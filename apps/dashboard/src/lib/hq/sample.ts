@@ -1,6 +1,6 @@
 // Sample report: shown before the first real run, or with HQ_SAMPLE_DATA=1.
 // Every number here is invented and the UI says so on every screen.
-import { PRODUCTS } from '@/lib/portfolio/config';
+import { PRODUCTS } from '@/lib/hq/sources/config';
 import { headlineFor } from './run';
 import type { HqReport, HqProject, HqItem } from './types';
 

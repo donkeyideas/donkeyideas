@@ -1,6 +1,7 @@
 'use client';
 
-// Ctrl K / Cmd K anywhere in /app: jump to a project or an HQ screen.
+// Ctrl K / Cmd K in HQ mode: jump to a project or an HQ screen.
+// Mounted only on HQ pages, so classic pages keep their own shortcuts.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useHq } from './use-hq';

@@ -1,9 +1,14 @@
 # Donkey Ideas HQ: go-live checklist
 
-Branch `feat/hq` builds HQ inside the dashboard app: a Today screen, a briefing,
-one page per project, Ask, and an Engine room, plus a daily agent that reads every
-product read-only and writes the briefing with Claude. Until step 4 is done every
-HQ screen shows clearly labelled sample data.
+Branch `feat/hq` adds HQ next to the dashboard you already have: a Today screen,
+a briefing, one page per project, Ask, and an Engine room, plus a daily agent that
+reads every product read-only and writes the briefing with Claude. Until step 4 is
+done every HQ screen shows clearly labelled sample data.
+
+The classic dashboard is unchanged: same sidebar, same pages, login still lands on
+Dashboard, and the June Portfolio Agent code is identical. A Classic / HQ switch
+in the top bar moves between the two. HQ stores its data in its own two tables
+(`hq_reports`, `hq_item_states`) and never writes to any existing table.
 
 About 2 to 3 hours, all in one sitting. Steps 1 and 2 are the only ones with a
 security deadline.
@@ -28,9 +33,10 @@ visibility). It stops new exposure but does not undo old exposure.
 ## 2. HQ tables in the dashboard database
 
 In the Supabase project the dashboard's `DATABASE_URL` points at, open the SQL
-editor and run **`docs/hq/sql/02-hq-tables.sql`**. It creates `hq_item_states`,
-adds a `report` column to `portfolio_briefings`, and creates that table too if the
-June migration was never pushed. Safe to run twice.
+editor and run **`docs/hq/sql/02-hq-tables.sql`**. It creates `hq_reports` and
+`hq_item_states`. If the first version of this file already ran, it also puts
+`portfolio_briefings` back as it was and removes `hq_reader` from this database.
+Safe to run twice. Do not run `01-readonly-login.sql` here.
 
 ## 3. One read-only login per product database
 
@@ -87,15 +93,17 @@ and keep auto-reload off.
 ## 5. Merge and deploy
 
 Merge `feat/hq` into `main` and push. Then in Vercel, project `donkeyideas`,
-Settings, Cron Jobs: three jobs should be listed (11:00, 17:00, 23:00 UTC = 6 AM,
-noon and 6 PM New York in winter). The schedule is in both `vercel.json` and
+Settings, Cron Jobs: three HQ jobs should be listed (11:00, 17:00, 23:00 UTC = 6 AM,
+noon and 6 PM New York in winter), plus the June agent's 06:00 job if Vercel builds
+from `apps/dashboard`. The schedule is in both `vercel.json` and
 `apps/dashboard/vercel.json`, so it registers whichever folder Vercel builds from.
 The June cron was only in `apps/dashboard/vercel.json`, which is likely why it
 never ran.
 
 ## 6. First run and test pass
 
-1. Log in. You land on **Today** (sample data until the first real run).
+1. Log in (you land on Dashboard as before), then flip the top-bar switch to
+   **HQ**. Sample data until the first real run.
 2. Press **Run the agent now**. About two minutes. The sample banner disappears.
 3. Check each product page; anything marked "Error" lists the reason under
    Collection notes. Send me those and I fix the reader.
@@ -107,8 +115,8 @@ never ran.
 ## What changed in the code
 
 - `apps/dashboard/src/lib/hq/`: watchdog, flags, brain (Claude), run, Ask, email, state, sample data
-- `apps/dashboard/src/lib/portfolio/readers/`: read-only Postgres backend for every reader, new readers for Bet Tape, Marble Racing and the Unity games, ArguFight health from its own cron log, probes, invariants and analyst report
-- `apps/dashboard/src/components/hq/` and `app/app/today`, `app/app/hq/*`: the screens, Ctrl K switcher
-- Sidebar: Today, Projects, Money, More. Every old page is still there under Money or More
-- Login now lands on Today
+- `apps/dashboard/src/lib/hq/sources/`: HQ's own copy of the product readers, with a read-only Postgres backend, new readers for Bet Tape, Marble Racing and the Unity games, ArguFight health from its own cron log, probes, invariants and analyst report. `lib/portfolio/` (the June agent) is untouched
+- `apps/dashboard/src/components/hq/` and `app/app/today`, `app/app/hq/*`: the screens, the HQ sidebar, Ctrl K switcher (HQ mode only)
+- Classic dashboard: two small additions only, the Classic / HQ switch in the top bar and the layout choosing the HQ sidebar on HQ pages. Sidebar, login, home redirect and every page are as before
+- `vercel.json`: HQ crons added; the June Portfolio Agent cron is kept as it was
 - Removed `Import.env.txt` and `Import1.env.txt`; scrubbed leaked passwords from 5 docs and scripts

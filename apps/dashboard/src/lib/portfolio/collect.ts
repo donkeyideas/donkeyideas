@@ -13,10 +13,7 @@ import { fetchAppStoreData } from '../app-store-connect';
 import { fetchPlayStoreData } from '../google-play';
 import { PRODUCTS, beaconUrlFor, BEACON_SECRET, BEACON_TIMEOUT_MS } from './config';
 import { READERS, credsFor } from './readers';
-import { tableReader, closeReader } from './readers/tableReader';
-import { isoDaysAgo } from './readers/supabaseRest';
 import type {
-  ReaderExtras,
   ProjectMetrics,
   UniversalMetrics,
   BeaconResponse,
@@ -167,7 +164,6 @@ export async function collectMetrics(userId: string): Promise<CollectResult> {
       let status: ProjectStatus = 'live';
       let source: ProjectMetrics['source'] = 'dashboard';
       let appRating: number | null = null;
-      let extras: ReaderExtras | undefined;
 
       // ---- Layer 1: dashboard-centralized data ----
       const company = findCompany(p.companyNameMatch);
@@ -226,7 +222,7 @@ export async function collectMetrics(userId: string): Promise<CollectResult> {
 
       // ---- Layer 2: direct reader (preferred) → beacon → GA4-only ----
       const reader = READERS[p.key];
-      const creds = reader ? credsFor(p.key, p.credsKey) : null;
+      const creds = reader ? credsFor(p.key) : null;
       const beaconUrl = beaconUrlFor(p);
 
       if (reader && creds) {
@@ -239,24 +235,10 @@ export async function collectMetrics(userId: string): Promise<CollectResult> {
           archetypeSignals = result.archetype ?? {};
           definitions = result.definitions ?? {};
           mergeUniversal(result.universal as Record<string, unknown>);
-          extras = result.extras;
           if (result.errors?.length) notes.push(...result.errors.map((e) => `reader: ${e}`));
-          // 30-day daily series from the registry when the reader has none.
-          if (!extras?.daily && p.signupSource) {
-            const t = tableReader(creds);
-            try {
-              const values = await t.daily(p.signupSource.table, p.signupSource.ts, 30, p.signupSource.filter || '');
-              extras = { ...(extras || {}), daily: { label: p.unit || 'Signups', values, endsOn: isoDaysAgo(1).slice(0, 10) } };
-            } catch (e: any) {
-              notes.push(`daily series: ${e?.message || 'error'}`);
-            } finally {
-              await closeReader(t);
-            }
-          }
         } catch (e: any) {
           source = company ? 'dashboard' : 'unreachable';
           notes.push(`Direct reader failed: ${e?.message || 'error'} — used Layer-1 data only.`);
-          extras = { health: [{ key: 'database', label: 'Database', state: 'bad', detail: `HQ could not read it: ${String(e?.message || 'error').slice(0, 140)}` }] };
           Object.assign(universal, layer1);
         }
       } else if (beaconUrl) {
@@ -281,7 +263,7 @@ export async function collectMetrics(userId: string): Promise<CollectResult> {
       } else {
         // No direct feed configured — Layer 1 (GA4) only.
         Object.assign(universal, layer1);
-        notes.push(reader ? `No database login configured (set ${'HQ_DB_' + (p.credsKey || p.key).toUpperCase().replace(/[^A-Z0-9]/g, '_')}).` : 'No data feed configured — Layer-1 (GA4) only.');
+        notes.push('No data feed configured — Layer-1 (GA4) only.');
       }
 
       // app-store rating survives the reader/beacon archetype overwrite
@@ -299,7 +281,6 @@ export async function collectMetrics(userId: string): Promise<CollectResult> {
         archetypeSignals,
         definitions,
         notes,
-        extras,
       };
     }),
   );

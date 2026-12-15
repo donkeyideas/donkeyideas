@@ -2,6 +2,9 @@
 
 import { usePathname } from 'next/navigation';
 import { useTheme } from '@/contexts/theme-context';
+import { ModeSwitch } from '@/components/hq/mode-switch';
+
+const HQ_TITLES: Record<string, string> = { '/app/today': 'Today', '/app/hq/briefing': 'Briefing', '/app/hq/ask': 'Ask the agent', '/app/hq/engine': 'Engine room' };
 
 interface TopBarProps {
   onMenuToggle?: () => void;
@@ -10,8 +13,7 @@ interface TopBarProps {
 export function TopBar({ onMenuToggle }: TopBarProps) {
   const { theme, setTheme } = useTheme();
   const pathname = usePathname() || '';
-  const hqTitle: Record<string, string> = { '/app/today': 'Today', '/app/hq/briefing': 'Briefing', '/app/hq/ask': 'Ask the agent', '/app/hq/engine': 'Engine room' };
-  const title = hqTitle[pathname] || (pathname.startsWith('/app/hq/p/') ? 'Project' : 'Dashboard');
+  const title = HQ_TITLES[pathname] || (pathname.startsWith('/app/hq/p/') ? 'Project' : 'Dashboard');
 
   const themes = [
     { id: 'dark' as const, label: 'Dark' },
@@ -51,6 +53,9 @@ export function TopBar({ onMenuToggle }: TopBarProps) {
       </div>
 
       <div className="flex items-center gap-3 sm:gap-6">
+        {/* Classic / HQ */}
+        <ModeSwitch />
+
         {/* Theme Toggle */}
         <div className={`flex items-center gap-1 rounded-lg p-1 ${
           theme === 'light' ? 'bg-slate-200/50' : 'bg-black/10 dark:bg-white/5'

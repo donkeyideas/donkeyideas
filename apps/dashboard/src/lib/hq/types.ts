@@ -1,7 +1,7 @@
 // HQ report: the one document every screen, the email and the Ask box read.
 // Numbers are computed by code before any model sees them; the model only
 // writes the words and picks the order (see brain.ts).
-import type { HealthCheck, ProjectEvent } from '@/lib/portfolio/types';
+import type { HealthCheck, ProjectEvent } from '@/lib/hq/sources/types';
 
 export type ItemTone = 'broken' | 'warning' | 'good';
 export type ProjectStatus = 'needs' | 'watch' | 'healthy' | 'quiet' | 'building';

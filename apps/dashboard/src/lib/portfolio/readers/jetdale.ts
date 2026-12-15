@@ -10,8 +10,7 @@
 // signup→first_project. Pre-launch archetype fields are null (no waitlist table).
 import type { ProductReader, ReaderResult, ProductCredentials } from './index';
 import type { UniversalMetrics } from '../types';
-import { isoDaysAgo } from './supabaseRest';
-import { tableReader, closeReader } from './tableReader';
+import { SupabaseReader, isoDaysAgo } from './supabaseRest';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -21,7 +20,7 @@ export const jetdaleReader: ProductReader = async (creds: ProductCredentials): P
   const errors: string[] = [];
   const u: Partial<UniversalMetrics> = {};
   const a: Record<string, unknown> = {};
-  const db = tableReader(creds);
+  const db = new SupabaseReader(creds.url!, creds.key!);
   const d1 = isoDaysAgo(1), d7 = isoDaysAgo(7), d28 = isoDaysAgo(28), d56 = isoDaysAgo(56);
 
   // --- acquisition: new accounts = profiles.created_at ---
@@ -109,8 +108,6 @@ export const jetdaleReader: ProductReader = async (creds: ProductCredentials): P
   a.landingConversionRate = null;
   a.designPartnerConversations = null;
   a.targetLaunchDate = null;
-
-  await closeReader(db);
 
   return {
     universal: u,

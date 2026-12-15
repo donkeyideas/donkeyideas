@@ -46,7 +46,7 @@ export default function LoginPage() {
       }
 
       if (response.data.user) {
-        router.push('/app/today');
+        router.push('/app/dashboard');
       }
     } catch (err: any) {
       setError(err.response?.data?.error?.message || 'Login failed');

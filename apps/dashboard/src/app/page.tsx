@@ -81,7 +81,7 @@ async function getWebsiteContent(): Promise<Record<string, any>> {
 export default async function StudioHomePage() {
   // Preserve existing behavior: logged-in owner goes straight to the admin.
   const cookieStore = await cookies();
-  if (cookieStore.get('auth-token')) redirect('/app/today');
+  if (cookieStore.get('auth-token')) redirect('/app/dashboard');
 
   // Real admin statuses (cached hourly, degrade gracefully) + editable copy.
   const [rawPortfolio, content] = await Promise.all([
