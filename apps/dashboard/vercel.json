@@ -2,6 +2,17 @@
   "buildCommand": "cd ../.. && npm run build --workspace=@donkey-ideas/financial-engine && cd apps/dashboard && next build",
   "framework": "nextjs",
   "crons": [
-    { "path": "/api/cron/portfolio", "schedule": "0 6 * * *" }
+    {
+      "path": "/api/cron/hq?kind=morning",
+      "schedule": "0 11 * * *"
+    },
+    {
+      "path": "/api/cron/hq?kind=refresh",
+      "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/cron/hq?kind=refresh",
+      "schedule": "0 23 * * *"
+    }
   ]
 }

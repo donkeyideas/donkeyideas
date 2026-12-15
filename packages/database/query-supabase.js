@@ -2,7 +2,7 @@
 const { Client } = require('pg');
 
 const client = new Client({
-  connectionString: 'postgresql://postgres.ncjsexetlyzmgiqqdcpu:Seminole%211@db.ncjsexetlyzmgiqqdcpu.supabase.co:5432/postgres?sslmode=require',
+  connectionString: 'postgresql://postgres.ncjsexetlyzmgiqqdcpu:<password>@db.ncjsexetlyzmgiqqdcpu.supabase.co:5432/postgres?sslmode=require',
   ssl: { rejectUnauthorized: false }
 });
 

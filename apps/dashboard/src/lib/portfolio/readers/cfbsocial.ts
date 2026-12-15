@@ -10,14 +10,15 @@
 //    mrr / revenue28d / payingUsers are MEASURED zeros, not nulls.
 import type { ProductReader, ReaderResult, ProductCredentials } from './index';
 import type { UniversalMetrics } from '../types';
-import { SupabaseReader, isoDaysAgo } from './supabaseRest';
+import { isoDaysAgo } from './supabaseRest';
+import { tableReader, closeReader, type TableReader } from './tableReader';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // Active users = distinct (posts.author_id) UNION (reactions.user_id) since `since`.
-async function activeUserIds(db: SupabaseReader, since: string): Promise<Set<string>> {
+async function activeUserIds(db: TableReader, since: string): Promise<Set<string>> {
   const [posters, reactors] = await Promise.all([
     db.distinctValues('posts', 'author_id', `created_at=gte.${since}`),
     db.distinctValues('reactions', 'user_id', `created_at=gte.${since}`),
@@ -31,7 +32,7 @@ export const cfbsocialReader: ProductReader = async (creds: ProductCredentials):
   const errors: string[] = [];
   const u: Partial<UniversalMetrics> = {};
   const a: Record<string, unknown> = {};
-  const db = new SupabaseReader(creds.url!, creds.key!);
+  const db = tableReader(creds);
   const d1 = isoDaysAgo(1), d7 = isoDaysAgo(7), d28 = isoDaysAgo(28), d56 = isoDaysAgo(56);
 
   // --- acquisition: new profiles by created_at ---
@@ -126,6 +127,8 @@ export const cfbsocialReader: ProductReader = async (creds: ProductCredentials):
   a.appStoreRating = null;
   a.ratingTrend = null;
   a.seasonalPeak = '2026-08';
+
+  await closeReader(db);
 
   return {
     universal: u,

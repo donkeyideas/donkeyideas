@@ -5,7 +5,7 @@ const { PrismaClient } = require('@prisma/client');
 const prismaSupabase = new PrismaClient({
   datasources: {
     db: {
-      url: process.env.SUPABASE_DATABASE_URL || 'postgresql://postgres.ncjsexetlyzmgiqqdcpu:Seminole%211@db.ncjsexetlyzmgiqqdcpu.supabase.co:5432/postgres?sslmode=require'
+      url: process.env.SUPABASE_DATABASE_URL || 'postgresql://postgres.ncjsexetlyzmgiqqdcpu:<password>@db.ncjsexetlyzmgiqqdcpu.supabase.co:5432/postgres?sslmode=require'
     }
   }
 });

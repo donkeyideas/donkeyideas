@@ -25,7 +25,7 @@ export default function RegisterPage() {
       if (response.data.user) {
         // Auto-login after registration
         await api.post('/auth/login', { email, password });
-        router.push('/app/dashboard');
+        router.push('/app/today');
       }
     } catch (err: any) {
       setError(err.response?.data?.error?.message || 'Registration failed');

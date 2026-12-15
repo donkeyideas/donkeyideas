@@ -6,41 +6,40 @@ import { usePathname } from 'next/navigation';
 import { useAppStore } from '@/lib/store';
 import { useCompanies } from '@/lib/hooks/use-companies';
 import { useTheme } from '@/contexts/theme-context';
+import { useHq } from '@/components/hq/use-hq';
+import { Mark } from '@/components/hq/ui';
+import { openSwitcher } from '@/components/hq/project-switcher';
 
-// Donkey Ideas - Global/Consolidated features
-const donkeyIdeasNavigation = [
-  {
-    section: 'Donkey Ideas',
-    items: [
-      { name: 'Dashboard', href: '/app/dashboard', icon: '' },
-      { name: 'Financials', href: '/app/consolidated', icon: '' },
-      { name: 'Budget & Forecast', href: '/app/budget/consolidated', icon: '' },
-      { name: 'Analytics', href: '/app/consolidated-analytics', icon: '' },
-      { name: 'App Stores', href: '/app/app-stores', icon: '' },
-      { name: 'Portfolio Agent', href: '/app/portfolio-agent', icon: '' },
-      { name: 'Analytics & Reports', href: '/app/analytics', icon: '' },
-      { name: 'Project Board', href: '/app/consolidated-projects', icon: '' },
-      { name: 'User Management', href: '/app/users', icon: '' },
-    ],
-  },
-  {
-    section: 'Content & Systems',
-    items: [
-      { name: 'Website Manager', href: '/app/website', icon: '' },
-      { name: 'Blog Manager', href: '/app/blog', icon: '' },
-      { name: 'SEO & GEO Analytics', href: '/app/seo-geo', icon: '' },
-      { name: 'Contact Messages', href: '/app/messages', icon: '', showBadge: true },
-      { name: 'Social Posts', href: '/app/social-posts', icon: '' },
-    ],
-  },
-  {
-    section: 'Tools',
-    items: [
-      { name: 'AI Assistant', href: '/app/ai-assistant', icon: '' },
-      { name: 'API Usage & Costs', href: '/app/api-usage', icon: '' },
-      { name: 'Settings', href: '/app/settings', icon: '' },
-    ],
-  },
+// HQ layout (Dec 2026): four places. Today and Projects are always open;
+// Money and More fold away but keep every page that existed before.
+const todayNavigation = [
+  { name: 'Today', href: '/app/today' },
+  { name: 'Briefing', href: '/app/hq/briefing', countKey: 'ranked' },
+  { name: 'Ask the agent', href: '/app/hq/ask' },
+  { name: 'Engine room', href: '/app/hq/engine' },
+];
+
+const moneyNavigation = [
+  { name: 'Financials', href: '/app/consolidated' },
+  { name: 'Budget & Forecast', href: '/app/budget/consolidated' },
+  { name: 'API Usage & Costs', href: '/app/api-usage' },
+];
+
+const moreNavigation = [
+  { name: 'Dashboard (classic)', href: '/app/dashboard' },
+  { name: 'Portfolio Agent (June)', href: '/app/portfolio-agent' },
+  { name: 'Analytics', href: '/app/consolidated-analytics' },
+  { name: 'Analytics & Reports', href: '/app/analytics' },
+  { name: 'App Stores', href: '/app/app-stores' },
+  { name: 'Project Board', href: '/app/consolidated-projects' },
+  { name: 'User Management', href: '/app/users' },
+  { name: 'Website Manager', href: '/app/website' },
+  { name: 'Blog Manager', href: '/app/blog' },
+  { name: 'SEO & GEO Analytics', href: '/app/seo-geo' },
+  { name: 'Contact Messages', href: '/app/messages', showBadge: true },
+  { name: 'Social Posts', href: '/app/social-posts' },
+  { name: 'AI Assistant', href: '/app/ai-assistant' },
+  { name: 'Settings', href: '/app/settings' },
 ];
 
 // Active Company - Company-specific features
@@ -86,6 +85,19 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const { data: companiesData, isLoading: companiesLoading } = useCompanies();
   const { theme } = useTheme();
   const [unreadMessageCount, setUnreadMessageCount] = useState(0);
+  const { report: hq, rankedOpen } = useHq();
+  const inMoney = moneyNavigation.some((i) => pathname === i.href) || activeCompanyNavigation[0].items.some((i) => pathname === i.href);
+  const inMore = moreNavigation.some((i) => pathname === i.href) || activeCompanyNavigation.slice(1).some((sec) => sec.items.some((i) => pathname === i.href));
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    try { setOpenGroups(JSON.parse(localStorage.getItem('hq-sidebar-groups') || '{}')); } catch { /* storage unavailable */ }
+  }, []);
+  const groupOpen = (g: string, def: boolean) => openGroups[g] ?? def;
+  const toggle = (g: string, def: boolean) => {
+    const next = { ...openGroups, [g]: !groupOpen(g, def) };
+    setOpenGroups(next);
+    try { localStorage.setItem('hq-sidebar-groups', JSON.stringify(next)); } catch { /* storage unavailable */ }
+  };
 
   // Prevent body scroll when mobile sidebar is open
   useEffect(() => {
@@ -181,105 +193,157 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
         </button>
       </div>
 
-      {/* Donkey Ideas Navigation - Global/Consolidated */}
-      <nav className="mb-8">
-        {donkeyIdeasNavigation.map((section) => (
-          <div key={section.section} className="mb-6">
-            <div className={`text-xs ${sectionTextClass} uppercase tracking-wider px-4 mb-2`}>
-              {section.section}
-            </div>
-            {section.items.map((item: any) => {
-              const isActive = pathname === item.href;
-              const showBadge = item.showBadge && unreadMessageCount > 0;
+      {/* Jump to anything */}
+      <button
+        type="button"
+        onClick={openSwitcher}
+        className={`w-full flex items-center gap-2 px-3 py-2 mb-4 rounded-lg border text-sm ${borderClass} ${mutedTextClass} ${hoverClasses}`}
+      >
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><circle cx="11" cy="11" r="7" strokeWidth={2} /><path d="M20 20l-3.5-3.5" strokeWidth={2} strokeLinecap="round" /></svg>
+        <span className="flex-1 text-left">Jump to a project</span>
+        <kbd className="text-[11px] font-semibold opacity-70">Ctrl K</kbd>
+      </button>
+
+      {/* Today */}
+      <nav className="mb-5" aria-label="Today">
+        {todayNavigation.map((item) => {
+          const isActive = pathname === item.href;
+          return (
+            <Link key={item.href} href={item.href} onClick={onClose}
+              className={`flex items-center justify-between px-4 py-2 mb-0.5 rounded transition-colors ${isActive ? activeClasses : `${mutedTextClass} ${hoverClasses}`}`}>
+              <span className="text-sm">{item.name}</span>
+              {item.countKey && rankedOpen > 0 && <span className="text-xs tabular-nums">{rankedOpen}</span>}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Projects */}
+      <div className="mb-5">
+        <button type="button" onClick={() => toggle('projects', true)} className={`w-full flex items-center justify-between text-xs ${sectionTextClass} uppercase tracking-wider px-4 mb-2`}>
+          <span>Projects{hq ? ` (${hq.projects.length})` : ''}</span><span aria-hidden>{groupOpen('projects', true) ? '−' : '+'}</span>
+        </button>
+        {groupOpen('projects', true) && (
+          <nav aria-label="Projects">
+            {(['live', 'quiet', 'workshop'] as const).map((g) => {
+              const list = (hq?.projects || []).filter((p) => p.group === g);
+              if (!list.length) return null;
               return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={onClose}
-                  className={`flex items-center justify-between px-4 py-2 mb-1 rounded transition-colors ${
-                    isActive
-                      ? activeClasses
-                      : `${mutedTextClass} ${hoverClasses}`
-                  }`}
-                >
+                <div key={g} className="mb-2">
+                  <div className={`text-[11px] px-4 py-1 ${sectionTextClass}`}>{g === 'live' ? 'Live' : g === 'quiet' ? 'Quiet' : 'In the workshop'}</div>
+                  {list.map((p) => {
+                    const href = `/app/hq/p/${p.key}`;
+                    const isActive = pathname === href;
+                    return (
+                      <Link key={p.key} href={href} onClick={onClose} title={p.line}
+                        className={`flex items-center gap-2.5 px-4 py-1.5 rounded transition-colors ${isActive ? activeClasses : `${mutedTextClass} ${hoverClasses}`}`}>
+                        <Mark kind={p.status} /><span className="text-sm truncate">{p.name}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              );
+            })}
+            {!hq && <div className={`text-xs px-4 py-1 ${sectionTextClass}`}>Loading…</div>}
+          </nav>
+        )}
+      </div>
+
+      {/* Money */}
+      <div className="mb-5">
+        <button type="button" onClick={() => toggle('money', inMoney)} className={`w-full flex items-center justify-between text-xs ${sectionTextClass} uppercase tracking-wider px-4 mb-2`}>
+          <span>Money</span><span aria-hidden>{groupOpen('money', inMoney) ? '−' : '+'}</span>
+        </button>
+        {groupOpen('money', inMoney) && (
+          <nav aria-label="Money">
+            {[...moneyNavigation, ...(currentCompany ? activeCompanyNavigation[0].items.map((i) => ({ ...i, name: `${i.name} (${currentCompany.name})` })) : [])].map((item) => {
+              const isActive = pathname === item.href;
+              return (
+                <Link key={item.href + item.name} href={item.href} onClick={onClose}
+                  className={`flex items-center justify-between px-4 py-2 mb-0.5 rounded transition-colors ${isActive ? activeClasses : `${mutedTextClass} ${hoverClasses}`}`}>
                   <span className="text-sm">{item.name}</span>
-                  {showBadge && (
-                    <span className="px-2 py-0.5 bg-blue-500 text-white text-xs font-medium rounded-full min-w-[20px] text-center">
-                      {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
-                    </span>
-                  )}
                 </Link>
               );
             })}
-          </div>
-        ))}
-      </nav>
-
-      {/* Active Company Selector */}
-      <div className={`mb-6 p-3 ${theme === 'light' ? 'bg-blue-100 border-blue-300' : 'bg-blue-500/10 border-blue-500/30'} border rounded-lg`}>
-        <label className={`text-xs ${theme === 'light' ? 'text-slate-600' : 'text-white/50'} uppercase tracking-wider block mb-2`}>
-          Active Company
-        </label>
-        <select
-          value={currentCompany?.id || ''}
-          onChange={(e) => {
-            const company = companies.find((c) => c.id === e.target.value);
-            setCurrentCompany(company || null);
-          }}
-          className={`w-full p-2 ${
-            theme === 'light' 
-              ? 'bg-white border-slate-300 text-slate-900 [&>option]:bg-white [&>option]:text-slate-900' 
-              : 'bg-black/30 border-white/20 text-white [&>option]:bg-[#0F0F0F] [&>option]:text-white'
-          } border rounded text-sm font-semibold`}
-        >
-          {companies.length === 0 ? (
-            <option value="">No companies</option>
-          ) : (
-            companies.map((company) => (
-              <option key={company.id} value={company.id}>
-                {company.name}
-              </option>
-            ))
-          )}
-        </select>
+          </nav>
+        )}
       </div>
 
-      {/* Active Company Navigation - Company-specific */}
-      {currentCompany && (
-        <nav>
-          {activeCompanyNavigation.map((section) => (
-            <div key={section.section} className="mb-6">
-              <div className={`text-xs ${sectionTextClass} uppercase tracking-wider px-4 mb-2`}>
-                {section.section}
-              </div>
-              {section.items.map((item) => {
+      {/* More */}
+      <div className="mb-5">
+        <button type="button" onClick={() => toggle('more', inMore)} className={`w-full flex items-center justify-between text-xs ${sectionTextClass} uppercase tracking-wider px-4 mb-2`}>
+          <span>More</span><span aria-hidden>{groupOpen('more', inMore) ? '−' : '+'}</span>
+        </button>
+        {groupOpen('more', inMore) && (
+          <>
+            <nav aria-label="More" className="mb-4">
+              {moreNavigation.map((item) => {
                 const isActive = pathname === item.href;
+                const showBadge = item.showBadge && unreadMessageCount > 0;
                 return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={onClose}
-                    className={`flex items-center justify-between px-4 py-2 mb-1 rounded transition-colors ${
-                      isActive
-                        ? activeClasses
-                        : `${mutedTextClass} ${hoverClasses}`
-                    }`}
-                  >
+                  <Link key={item.href} href={item.href} onClick={onClose}
+                    className={`flex items-center justify-between px-4 py-2 mb-0.5 rounded transition-colors ${isActive ? activeClasses : `${mutedTextClass} ${hoverClasses}`}`}>
                     <span className="text-sm">{item.name}</span>
+                    {showBadge && (
+                      <span className="px-2 py-0.5 bg-blue-500 text-white text-xs font-medium rounded-full min-w-[20px] text-center">
+                        {unreadMessageCount > 99 ? '99+' : unreadMessageCount}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
-            </div>
-          ))}
-        </nav>
-      )}
+            </nav>
 
-      {/* Show message if no company selected */}
-      {!currentCompany && companies.length > 0 && (
-        <div className={`text-xs px-4 py-2 italic ${theme === 'light' ? 'text-slate-500' : 'text-white/40'}`}>
-          Select a company to view company-specific features
-        </div>
-      )}
+            {/* Active Company Selector */}
+            <div className={`mb-4 p-3 ${theme === 'light' ? 'bg-blue-100 border-blue-300' : 'bg-blue-500/10 border-blue-500/30'} border rounded-lg`}>
+              <label className={`text-xs ${theme === 'light' ? 'text-slate-600' : 'text-white/50'} uppercase tracking-wider block mb-2`}>
+                Active Company
+              </label>
+              <select
+                value={currentCompany?.id || ''}
+                onChange={(e) => {
+                  const company = companies.find((c) => c.id === e.target.value);
+                  setCurrentCompany(company || null);
+                }}
+                className={`w-full p-2 ${
+                  theme === 'light'
+                    ? 'bg-white border-slate-300 text-slate-900 [&>option]:bg-white [&>option]:text-slate-900'
+                    : 'bg-black/30 border-white/20 text-white [&>option]:bg-[#0F0F0F] [&>option]:text-white'
+                } border rounded text-sm font-semibold`}
+              >
+                {companies.length === 0 ? (
+                  <option value="">No companies</option>
+                ) : (
+                  companies.map((company) => (
+                    <option key={company.id} value={company.id}>
+                      {company.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            {currentCompany && (
+              <nav>
+                {activeCompanyNavigation.slice(1).map((section) => (
+                  <div key={section.section} className="mb-4">
+                    <div className={`text-[11px] ${sectionTextClass} px-4 mb-1`}>{section.section}</div>
+                    {section.items.map((item) => {
+                      const isActive = pathname === item.href;
+                      return (
+                        <Link key={item.href} href={item.href} onClick={onClose}
+                          className={`flex items-center justify-between px-4 py-2 mb-0.5 rounded transition-colors ${isActive ? activeClasses : `${mutedTextClass} ${hoverClasses}`}`}>
+                          <span className="text-sm">{item.name}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ))}
+              </nav>
+            )}
+          </>
+        )}
+      </div>
 
       {/* Logout Button */}
       <div className={`mt-8 pt-4 border-t ${theme === 'light' ? 'border-slate-300' : 'border-white/10'}`}>

@@ -13,7 +13,8 @@
 // waitlist table), hence all null.
 import type { ProductReader, ReaderResult, ProductCredentials } from './index';
 import type { UniversalMetrics } from '../types';
-import { SupabaseReader, isoDaysAgo } from './supabaseRest';
+import { isoDaysAgo } from './supabaseRest';
+import { tableReader, closeReader, type TableReader } from './tableReader';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -27,7 +28,7 @@ const ratio = (a: number, b: number): number | null => (b === 0 ? null : r3(a / 
 // beacon's notion of an "active user" (created/updated a list OR ran a
 // comparison). Reuses the helper's paginated distinctValues + set union.
 async function activeUsers(
-  db: SupabaseReader,
+  db: TableReader,
   since: string,
   before?: string
 ): Promise<number> {
@@ -48,7 +49,7 @@ export const julyuReader: ProductReader = async (
   const errors: string[] = [];
   const u: Partial<UniversalMetrics> = {};
   const a: Record<string, unknown> = {};
-  const db = new SupabaseReader(creds.url!, creds.key!);
+  const db = tableReader(creds);
   const d1 = isoDaysAgo(1),
     d7 = isoDaysAgo(7),
     d28 = isoDaysAgo(28),
@@ -167,6 +168,8 @@ export const julyuReader: ProductReader = async (
   a.designPartnerConversations = null;
   a.targetLaunchDate = null;
 
+  await closeReader(db);
+
   return {
     universal: u,
     archetype: a,
@@ -194,9 +197,24 @@ export const julyuReader: ProductReader = async (
 // (same headers/pagination shape as distinctValues) to preserve the beacon's
 // exact monthly-normalized sum rather than approximating from a fixed price.
 async function mrrFromSubscriptions(
-  db: SupabaseReader,
+  db: TableReader,
   creds: ProductCredentials
 ): Promise<number> {
+  // Read-only Postgres backend: one join instead of the REST embed.
+  if (db.sql) {
+    const rows = await db.sql(
+      `SELECT p.price::float8 AS price, p.billing_interval AS iv
+         FROM user_subscriptions s JOIN subscription_plans p ON p.id = s.plan_id
+        WHERE s.status IN ('active','trialing')`,
+    );
+    let total = 0;
+    for (const r of rows) {
+      const price = Number(r.price ?? 0);
+      if (!price) continue;
+      total += r.iv === 'year' ? price / 12 : price;
+    }
+    return Math.round(total * 100) / 100;
+  }
   const ref = creds
     .url!.replace(/^https?:\/\//, '')
     .replace(/^db\./, '')

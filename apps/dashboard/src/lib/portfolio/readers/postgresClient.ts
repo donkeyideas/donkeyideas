@@ -7,7 +7,7 @@ export async function pgRead<T>(
   conn: string,
   fn: (q: (sql: string, params?: unknown[]) => Promise<Record<string, unknown>[]>) => Promise<T>,
 ): Promise<T> {
-  const client = new Client({ connectionString: conn, ssl: { rejectUnauthorized: false } });
+  const client = new Client({ connectionString: conn, ssl: { rejectUnauthorized: false }, statement_timeout: 15_000, query_timeout: 20_000, connectionTimeoutMillis: 10_000 });
   await client.connect();
   try {
     const q = async (sql: string, params: unknown[] = []) => (await client.query(sql, params)).rows as Record<string, unknown>[];

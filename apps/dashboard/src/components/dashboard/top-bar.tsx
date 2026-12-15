@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useTheme } from '@/contexts/theme-context';
 
 interface TopBarProps {
@@ -8,6 +9,9 @@ interface TopBarProps {
 
 export function TopBar({ onMenuToggle }: TopBarProps) {
   const { theme, setTheme } = useTheme();
+  const pathname = usePathname() || '';
+  const hqTitle: Record<string, string> = { '/app/today': 'Today', '/app/hq/briefing': 'Briefing', '/app/hq/ask': 'Ask the agent', '/app/hq/engine': 'Engine room' };
+  const title = hqTitle[pathname] || (pathname.startsWith('/app/hq/p/') ? 'Project' : 'Dashboard');
 
   const themes = [
     { id: 'dark' as const, label: 'Dark' },
@@ -42,7 +46,7 @@ export function TopBar({ onMenuToggle }: TopBarProps) {
         <div className={`flex items-center gap-2 text-sm ${textClass}`}>
           <span className="hidden sm:inline">Home</span>
           <span className="hidden sm:inline">/</span>
-          <span className={`${activeTextClass} font-semibold`}>Dashboard</span>
+          <span className={`${activeTextClass} font-semibold`}>{title}</span>
         </div>
       </div>
 

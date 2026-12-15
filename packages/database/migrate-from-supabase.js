@@ -8,7 +8,7 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 // Get connection string from environment or use default
 // You can also get this from Supabase Dashboard > Settings > Database > Connection string
 const SUPABASE_CONNECTION_STRING = process.env.SUPABASE_DATABASE_URL || 
-  'postgresql://postgres.ncjsexetlyzmgiqqdcpu:Seminole%211@db.ncjsexetlyzmgiqqdcpu.supabase.co:5432/postgres';
+  'postgresql://postgres.ncjsexetlyzmgiqqdcpu:<password>@db.ncjsexetlyzmgiqqdcpu.supabase.co:5432/postgres';
 
 console.log('Using connection string:', SUPABASE_CONNECTION_STRING.replace(/:[^:@]+@/, ':****@'));
 

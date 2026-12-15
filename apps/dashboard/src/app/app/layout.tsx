@@ -5,6 +5,7 @@ import { Sidebar } from '@/components/dashboard/sidebar';
 import { TopBar } from '@/components/dashboard/top-bar';
 import { AIAssistant } from '@/components/ai/ai-assistant';
 import { ThemeProvider, useTheme } from '@/contexts/theme-context';
+import { ProjectSwitcher } from '@/components/hq/project-switcher';
 
 function AppLayoutContent({
   children,
@@ -39,6 +40,7 @@ function AppLayoutContent({
       <div className="flex-1 min-w-0 lg:ml-60">
         <TopBar onMenuToggle={() => setIsSidebarOpen(true)} />
         <main className="p-3 sm:p-4 lg:p-6">{children}</main>
+        <ProjectSwitcher />
       </div>
 
       {/* Floating AI Assistant Button */}

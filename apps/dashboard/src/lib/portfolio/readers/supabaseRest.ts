@@ -1,9 +1,10 @@
+import type { TableReader } from './tableReader';
 // Dependency-free Supabase reader for the portfolio agent.
 // Uses a project's service-role key + PostgREST API to run read-only counts and
 // distinct-counts. No @supabase/supabase-js dependency; plain fetch. Service-role
 // bypasses RLS, so aggregate reads across all rows work.
 
-export class SupabaseReader {
+export class SupabaseReader implements TableReader {
   private base: string;
   private key: string;
   constructor(url: string, serviceKey: string) {
@@ -64,6 +65,57 @@ export class SupabaseReader {
       if (rows.length < pageSize) break;
     }
     return total;
+  }
+
+  // Rows per UTC day for the last `days` complete days, oldest first.
+  async daily(table: string, tsColumn: string, days: number, query = '', cap = 50000): Promise<number[]> {
+    const start = new Date();
+    start.setUTCHours(0, 0, 0, 0);
+    start.setUTCDate(start.getUTCDate() - days);
+    const end = new Date();
+    end.setUTCHours(0, 0, 0, 0);
+    const counts = new Map<string, number>();
+    const pageSize = 1000;
+    const window = `${tsColumn}=gte.${start.toISOString()}&${tsColumn}=lt.${end.toISOString()}`;
+    for (let offset = 0; offset < cap; offset += pageSize) {
+      const url = `${this.base}/${table}?select=${tsColumn}&${window}${query ? `&${query}` : ''}`;
+      const res = await fetch(url, {
+        headers: this.headers({ Range: `${offset}-${offset + pageSize - 1}` }),
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`daily ${table}.${tsColumn}: HTTP ${res.status}`);
+      const rows = (await res.json()) as Record<string, unknown>[];
+      for (const r of rows) {
+        const v = r[tsColumn];
+        if (v == null) continue;
+        const d = new Date(String(v)).toISOString().slice(0, 10);
+        counts.set(d, (counts.get(d) ?? 0) + 1);
+      }
+      if (rows.length < pageSize) break;
+    }
+    const out: number[] = [];
+    for (let i = 0; i < days; i++) {
+      out.push(counts.get(new Date(start.getTime() + i * 86_400_000).toISOString().slice(0, 10)) ?? 0);
+    }
+    return out;
+  }
+
+  // Plain rows, paginated. `select` may use PostgREST syntax.
+  async rows(table: string, select: string, query = '', cap = 50000): Promise<Record<string, unknown>[]> {
+    const out: Record<string, unknown>[] = [];
+    const pageSize = 1000;
+    for (let offset = 0; offset < cap; offset += pageSize) {
+      const url = `${this.base}/${table}?select=${select}${query ? `&${query}` : ''}`;
+      const res = await fetch(url, {
+        headers: this.headers({ Range: `${offset}-${offset + pageSize - 1}` }),
+        cache: 'no-store',
+      });
+      if (!res.ok) throw new Error(`rows ${table}: HTTP ${res.status} ${await res.text().catch(() => '')}`);
+      const page = (await res.json()) as Record<string, unknown>[];
+      out.push(...page);
+      if (page.length < pageSize) break;
+    }
+    return out;
   }
 
   // Return the set of distinct values of a column (for cohort intersection).

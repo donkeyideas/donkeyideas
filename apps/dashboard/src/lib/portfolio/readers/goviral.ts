@@ -9,7 +9,8 @@
 // is never counted. Each metric is isolated; partial failures land in errors[].
 import type { ProductReader, ReaderResult, ProductCredentials } from './index';
 import type { UniversalMetrics } from '../types';
-import { SupabaseReader, isoDaysAgo } from './supabaseRest';
+import { isoDaysAgo } from './supabaseRest';
+import { tableReader, closeReader } from './tableReader';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -23,7 +24,7 @@ export const goviralReader: ProductReader = async (creds: ProductCredentials): P
   const errors: string[] = [];
   const u: Partial<UniversalMetrics> = {};
   const a: Record<string, unknown> = {};
-  const db = new SupabaseReader(creds.url!, creds.key!);
+  const db = tableReader(creds);
 
   const d0 = isoDaysAgo(0); // midnight UTC today — exclusive upper bound (partial day)
   const d1 = isoDaysAgo(1);
@@ -161,6 +162,8 @@ export const goviralReader: ProductReader = async (creds: ProductCredentials): P
   // archetype fields with no DB source — filled centrally (GA4 / ASO).
   a.organicTraffic28d = null;
   a.avgKeywordRank = null;
+
+  await closeReader(db);
 
   return {
     universal: u,

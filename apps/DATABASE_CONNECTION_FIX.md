@@ -16,7 +16,7 @@ Your app is trying to connect to Prisma's database service (`db.prisma.io`), but
 1. Go to your **Vercel project** → **Settings** → **Environment Variables**
 2. Check if `DATABASE_URL` exists and has the correct value:
    ```
-   postgres://e41f5b5d9125847343e2af9743bd850fd81bed14dc39fb3534d4dda15d2d435c:sk_bAT0c5nLmmxMpvtquNk6D@db.prisma.io:5432/postgres?sslmode=require
+   postgres://e41f5b5d9125847343e2af9743bd850fd81bed14dc39fb3534d4dda15d2d435c:<password>@db.prisma.io:5432/postgres?sslmode=require
    ```
 3. If it's missing or incorrect:
    - Click **"Add New"** or **"Edit"**
@@ -81,7 +81,7 @@ postgres://[user]:[password]@[host]:[port]/[database]?sslmode=require
 
 For Prisma:
 ```
-postgres://e41f5b5d9125847343e2af9743bd850fd81bed14dc39fb3534d4dda15d2d435c:sk_bAT0c5nLmmxMpvtquNk6D@db.prisma.io:5432/postgres?sslmode=require
+postgres://e41f5b5d9125847343e2af9743bd850fd81bed14dc39fb3534d4dda15d2d435c:<password>@db.prisma.io:5432/postgres?sslmode=require
 ```
 
 ## ⚠️ Important Notes

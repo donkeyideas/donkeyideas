@@ -1,0 +1,234 @@
+// Flags: turn numbers and health checks into HQ items and project rows.
+// Everything here is deterministic. The model (brain.ts) may rewrite the
+// wording of an item and choose which three to rank first; it may not add
+// items, change numbers, or drop anything.
+import type { ProjectMetrics, HealthCheck } from '@/lib/portfolio/types';
+import { productByKey, siteFor, type ProductConfig } from '@/lib/portfolio/config';
+import { credsEnvName } from '@/lib/portfolio/readers';
+import type { Watch } from './watchdog';
+import type { HqItem, HqProject, ProjectGroup, ProjectStatus } from './types';
+
+const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+const pctTxt = (v: number) => `${(v * 100).toFixed(v < 0.01 ? 1 : 0)}%`;
+const fmt = (n: number) => n.toLocaleString('en-US');
+
+/** Week-over-week change, only when there is enough to mean something. */
+export function weekDelta(series: number[] | null): { new7: number | null; prev7: number | null; delta: number | null } {
+  if (!series || series.length < 14) return { new7: null, prev7: null, delta: null };
+  const new7 = sum(series.slice(-7));
+  const prev7 = sum(series.slice(-14, -7));
+  const delta = Math.max(new7, prev7) >= 10 && prev7 > 0 ? ((new7 - prev7) / prev7) * 100 : null;
+  return { new7, prev7, delta };
+}
+
+function dataState(m: ProjectMetrics): HqProject['data'] {
+  if (m.source === 'reader' || m.source === 'merged') return m.status === 'error' ? 'error' : 'live';
+  if (m.notes.some((n) => /No database login configured/.test(n))) return 'no-login';
+  if (m.notes.some((n) => /reader failed/i.test(n))) return 'error';
+  // Products with no reader at all (none today) would fall back to GA4.
+  return m.source === 'unreachable' ? 'error' : 'no-login';
+}
+
+const CONN_ERR = /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|timeout|Tenant or user not found|password authentication failed|terminating connection|Connection terminated|getaddrinfo|self-signed|no pg_hba/i;
+
+/** Health checks for one product: the reader's, the watchdog's, and the database's. */
+export function healthFor(m: ProjectMetrics, w: Watch | undefined): HealthCheck[] {
+  const out: HealthCheck[] = [...(w?.health || [])];
+  const fromReader = m.extras?.health || [];
+  for (const h of fromReader) if (!out.some((o) => o.key === h.key)) out.push(h);
+  const connNote = m.notes.find((n) => CONN_ERR.test(n));
+  if (connNote && !out.some((o) => o.key === 'database')) {
+    out.push({ key: 'database', label: 'Database', state: 'bad', detail: /Tenant or user not found|ENOTFOUND|getaddrinfo/i.test(connNote) ? 'Not reachable; it may be paused or deleted' : 'HQ could not connect' });
+  } else if (m.source === 'reader' || m.source === 'merged') {
+    if (!out.some((o) => o.key === 'database')) out.push({ key: 'database', label: 'Database', state: m.status === 'error' ? 'warn' : 'ok', detail: m.status === 'error' ? 'Answered, but several reads failed' : 'Answered' });
+  }
+  return out;
+}
+
+export interface Built {
+  projects: HqProject[];
+  items: HqItem[];
+}
+
+export function build(metrics: ProjectMetrics[], watch: Map<string, Watch>): Built {
+  const items: HqItem[] = [];
+  const projects: HqProject[] = [];
+  const noGit: string[] = [];
+
+  for (const m of metrics) {
+    const cfg = productByKey(m.projectKey);
+    if (!cfg) continue;
+    const w = watch.get(m.projectKey);
+    const x = m.extras || {};
+    const series = x.daily?.values ?? null;
+    const wd = weekDelta(series);
+    const u = m.universal;
+    const new7 = wd.new7 ?? u.signups7d ?? null;
+    const health = healthFor(m, w);
+    if (health.some((h) => h.key === 'git')) noGit.push(cfg.displayName);
+    const active = x.activeYesterday ?? u.dau ?? null;
+    const revenue30d = x.revenue30d ?? null;
+    const stage = cfg.stage || 'released';
+    const data = dataState(m);
+
+    // ---- items from health checks ----
+    for (const h of health) {
+      if (h.state !== 'bad' && h.state !== 'warn') continue;
+      if (h.key === 'git') continue; // rolled into one portfolio item below
+      const tone = h.state === 'bad' ? 'broken' : 'warning';
+      const base = h.key === 'site' ? 100 : h.key === 'database' ? 95 : h.key === 'grader' ? 90 : h.key === 'deploy' ? 85 : h.key === 'cron' ? 80 : h.key === 'probes' ? 80 : h.key === 'domain' ? 70 : 60;
+      items.push({
+        id: `${cfg.key}:${h.key}`,
+        project: cfg.key,
+        tone,
+        title: `${h.label}: ${h.detail}`,
+        body: '',
+        facts: h.value != null ? [[h.label, String(h.value)]] : [],
+        severity: base - (tone === 'warning' ? 40 : 0) + (stage === 'released' ? 5 : 0),
+        source: h.key === 'site' || h.key === 'domain' ? 'Watchdog' : h.key === 'deploy' ? 'GitHub deployments' : `${cfg.displayName} database`,
+        link: h.key === 'site' ? siteFor(cfg) || undefined : cfg.admin?.[0]?.url,
+      });
+    }
+
+    // ---- items from numbers (released products with live data only) ----
+    if (data === 'live' && stage !== 'workshop') {
+      if (wd.delta != null && wd.delta <= -30) {
+        items.push({
+          id: `${cfg.key}:signups-down`, project: cfg.key, tone: 'warning',
+          title: `${cfg.unit || 'Signups'} down ${Math.round(-wd.delta)}% on the week`,
+          body: '', facts: [[`${cfg.unit || 'Signups'}, 7 days`, fmt(wd.new7!)], ['Week before', fmt(wd.prev7!)]],
+          severity: 45, source: `${cfg.displayName} database`,
+        });
+      }
+      if (wd.delta != null && wd.delta >= 30) {
+        items.push({
+          id: `${cfg.key}:signups-up`, project: cfg.key, tone: 'good',
+          title: `${cfg.unit || 'Signups'} up ${Math.round(wd.delta)}% on the week`,
+          body: '', facts: [[`${cfg.unit || 'Signups'}, 7 days`, fmt(wd.new7!)], ['Week before', fmt(wd.prev7!)]],
+          severity: 10, source: `${cfg.displayName} database`,
+        });
+      }
+      if (series && series.length >= 30) {
+        const last = series[series.length - 1];
+        const prevMax = Math.max(...series.slice(0, -1));
+        if (last >= 5 && last > prevMax) {
+          items.push({
+            id: `${cfg.key}:record-day`, project: cfg.key, tone: 'good',
+            title: `Best day in 30: ${fmt(last)} ${(cfg.unit || 'signups').toLowerCase()} yesterday`,
+            body: '', facts: [['Yesterday', fmt(last)], ['Previous best', fmt(prevMax)]], severity: 9,
+          });
+        }
+      }
+      const target = cfg.targets?.retention30;
+      const ret = u.retentionD30 ?? null;
+      if (target != null && ret != null && ret < target) {
+        items.push({
+          id: `${cfg.key}:retention`, project: cfg.key, tone: 'warning',
+          title: `30-day retention is ${pctTxt(ret)} against a ${pctTxt(target)} target`,
+          body: '', facts: [['Back after 30 days', pctTxt(ret)], ['Target', pctTxt(target)]].concat(
+            u.criticalConversion != null ? [['Signup to first core action', pctTxt(u.criticalConversion)]] : [],
+          ) as [string, string][],
+          severity: 55, source: `${cfg.displayName} weekly KPI snapshots`, link: cfg.admin?.find((a) => /first session|kpi/i.test(a.label))?.url,
+        });
+      }
+      if (cfg.archetype === 'b2b-saas' && (u.signups28d ?? 0) >= 30 && u.payingUsers === 0) {
+        items.push({
+          id: `${cfg.key}:no-payers`, project: cfg.key, tone: 'warning',
+          title: `${fmt(u.signups28d!)} signups in 28 days and nobody paying`,
+          body: '', facts: [['Signups, 28 days', fmt(u.signups28d!)], ['Paying', '0']],
+          severity: 50, source: `${cfg.displayName} database`,
+        });
+      }
+    }
+
+    // ---- the project row ----
+    const hasBad = health.some((h) => h.state === 'bad');
+    const hasWarn = health.some((h) => h.state === 'warn' && h.key !== 'git') || items.some((i) => i.project === cfg.key && i.tone === 'warning');
+    const busy = (active ?? 0) >= 5 || (revenue30d ?? 0) > 0 || (new7 ?? 0) >= 10;
+    const group: ProjectGroup = stage === 'workshop' ? 'workshop' : busy ? 'live' : 'quiet';
+    const status: ProjectStatus = hasBad || items.some((i) => i.project === cfg.key && i.tone === 'broken')
+      ? 'needs'
+      : hasWarn ? 'watch'
+      : stage === 'workshop' ? 'building'
+      : busy || (new7 ?? 0) > 0 ? 'healthy' : 'quiet';
+
+    projects.push({
+      key: cfg.key,
+      name: cfg.displayName,
+      kind: cfg.kind || '',
+      what: cfg.what || '',
+      stage,
+      group,
+      status,
+      line: '',
+      take: '',
+      unit: x.daily?.label || cfg.unit || 'Signups',
+      new7,
+      prev7: wd.prev7,
+      delta: wd.delta,
+      series,
+      seriesEndsOn: x.daily?.endsOn ?? null,
+      active,
+      mau: u.mau ?? null,
+      paying: u.payingUsers ?? null,
+      revenue30d,
+      retention: u.retentionD30 != null
+        ? { label: 'Back after 30 days', value: u.retentionD30, target: cfg.targets?.retention30 }
+        : u.retentionProxy != null ? { label: '28-day signups active this week', value: u.retentionProxy } : null,
+      commits14d: w?.commits14d ?? null,
+      lastCommit: w?.lastCommit ?? null,
+      health,
+      facts: x.facts || [],
+      admin: cfg.admin || [],
+      site: siteFor(cfg),
+      repo: cfg.repo || null,
+      data,
+      notes: m.notes.filter((n) => !/No matching company/.test(n)),
+    });
+  }
+
+  if (noGit.length) {
+    items.push({
+      id: 'portfolio:no-git', project: 'portfolio', tone: 'warning',
+      title: `${noGit.length} project${noGit.length === 1 ? ' is' : 's are'} not in git`,
+      body: `${noGit.join(', ')} have no version history and no copy off this machine. A dead drive loses them.`,
+      facts: [['Not in git', String(noGit.length)]],
+      action: 'Create a private GitHub repo for each and push. Unity needs a .gitignore for Library/ and Temp/.',
+      effort: '20 minutes each',
+      severity: 40,
+      source: 'Project folders',
+    });
+  }
+
+  // Fill code-written default wording; the brain may replace it.
+  for (const it of items) if (!it.body) it.body = defaultBody(it, projects.find((p) => p.key === it.project));
+  for (const p of projects) {
+    p.line = defaultLine(p, items.filter((i) => i.project === p.key));
+    p.take = p.line;
+  }
+  items.sort((a, b) => b.severity - a.severity);
+  return { projects, items };
+}
+
+function defaultBody(it: HqItem, p: HqProject | undefined): string {
+  if (it.tone === 'good') return it.title + '.';
+  const where = p ? `${p.name}: ` : '';
+  return `${where}${it.title}.`;
+}
+
+function defaultLine(p: HqProject, its: HqItem[]): string {
+  const worst = its.filter((i) => i.tone !== 'good').sort((a, b) => b.severity - a.severity)[0];
+  if (worst) return worst.title + '.';
+  if (p.stage === 'workshop') return p.commits14d ? `${p.commits14d} commits in 14 days.` : 'In the workshop.';
+  if (p.data === 'no-login') return 'No data yet: database login not set.';
+  if (p.new7 == null) return 'No numbers this run.';
+  if (p.new7 === 0) return 'Quiet. Nothing broken.';
+  return `${fmt(p.new7)} ${p.unit.toLowerCase()} this week. Nothing broken.`;
+}
+
+/** Which env var each product without data needs, for the Engine room. */
+export function missingLogins(projects: HqProject[]): { project: string; env: string }[] {
+  return projects
+    .filter((p) => p.data === 'no-login')
+    .map((p) => ({ project: p.name, env: credsEnvName(p.key, productByKey(p.key)?.credsKey) }));
+}

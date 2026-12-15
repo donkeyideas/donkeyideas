@@ -22,7 +22,7 @@
 
 8. **The final connection string should be:**
    ```
-   postgresql://postgres.ncjsexetlyzmgiqqdcpu:Seminole!1@aws-0-[REGION].pooler.supabase.com:6543/postgres
+   postgresql://postgres.ncjsexetlyzmgiqqdcpu:<password>@aws-0-[REGION].pooler.supabase.com:6543/postgres
    ```
 
 **Note:** Replace [REGION] with your actual region (e.g., us-west-1, us-east-1, eu-west-1)

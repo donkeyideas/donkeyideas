@@ -3,7 +3,8 @@
 // Active users via User.lastActiveAt; bots excluded via isBot.
 import type { ProductReader, ReaderResult, ProductCredentials } from './index';
 import type { UniversalMetrics } from '../types';
-import { SupabaseReader, isoDaysAgo } from './supabaseRest';
+import { isoDaysAgo } from './supabaseRest';
+import { tableReader, closeReader } from './tableReader';
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -14,7 +15,7 @@ export const basktballReader: ProductReader = async (creds: ProductCredentials):
   const errors: string[] = [];
   const u: Partial<UniversalMetrics> = {};
   const a: Record<string, unknown> = {};
-  const db = new SupabaseReader(creds.url!, creds.key!);
+  const db = tableReader(creds);
   const d1 = isoDaysAgo(1), d7 = isoDaysAgo(7), d28 = isoDaysAgo(28), d56 = isoDaysAgo(56);
 
   try {
@@ -66,6 +67,8 @@ export const basktballReader: ProductReader = async (creds: ProductCredentials):
   a.appStoreRating = null;
   a.ratingTrend = null;
   a.seasonalPeak = null;
+
+  await closeReader(db);
 
   return {
     universal: u,
