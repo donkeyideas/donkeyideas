@@ -70,3 +70,10 @@ export function useBurn(months = 3) {
   const burn = qs.reduce((s, q) => s + (q.data!.totalExpenses - q.data!.totalRevenue), 0) / months;
   return { loading: false, burn, months: keys };
 }
+
+/** The last `n` months of books, oldest first, sharing the cache with useMoney(month). */
+export function useMoneyMonths(n: number) {
+  const keys = Array.from({ length: n }, (_, i) => monthKey(n - 1 - i));
+  const qs = useQueries({ queries: keys.map((k) => ({ queryKey: ['hq-money', k], queryFn: () => fetchMoney(k), staleTime: 120_000, retry: 1 })) });
+  return keys.map((key, i) => ({ key, data: qs[i].data, loading: qs[i].isLoading, failed: !!qs[i].error }));
+}

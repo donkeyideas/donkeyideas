@@ -11,7 +11,7 @@ import { useCompanies } from '@/lib/hooks/use-companies';
 import { useHq } from './use-hq';
 import { Mark } from './ui';
 import { openSwitcher } from './project-switcher';
-import { BOARD_LINK, TODAY_LINKS, MONEY, LOWER_SECTIONS, COMPANY_GROUPS, COMPANY_LINKS, type NavLink } from './nav';
+import { BOARD_LINK, TODAY_LINKS, MONEY, LOWER_SECTIONS, COMPANY_HOME, isCompanyPath, type NavLink } from './nav';
 
 const GROUPS = [
   { id: 'live', label: 'Live' },
@@ -88,7 +88,6 @@ export function HqSidebar({ isOpen = false, onClose }: { isOpen?: boolean; onClo
 
   const moneyOpen = groupOpen('money', MONEY.defaultOpen, has(MONEY.links));
   const projectsOpen = groupOpen('projects', true, pathname.startsWith('/app/hq/p/'));
-  const companyOpen = groupOpen('company', false, has(COMPANY_LINKS));
   const pctUsed = credit && credit.budget > 0 ? Math.min(100, (credit.spent / credit.budget) * 100) : 0;
 
   return (
@@ -128,6 +127,13 @@ export function HqSidebar({ isOpen = false, onClose }: { isOpen?: boolean; onClo
           {moneyOpen && MONEY.links.map(linkRow)}
         </nav>
 
+        <nav aria-label="Companies" className="mt-1.5 grid gap-0.5">
+          <Link href={COMPANY_HOME} onClick={onClose} aria-current={isCompanyPath(pathname) ? 'page' : undefined} className={`${item(isCompanyPath(pathname))} justify-between`}>
+            <span>Companies</span>
+            {companies.length > 0 && <span className="text-[12px] tabular-nums text-[var(--hq-muted)] font-normal">{companies.length}</span>}
+          </Link>
+        </nav>
+
         <nav aria-label="Projects" className="mt-1">
           <Header id="projects" title="Projects" extra={hq ? `${hq.projects.length}` : ''} cur={projectsOpen} />
           {projectsOpen && (
@@ -152,30 +158,6 @@ export function HqSidebar({ isOpen = false, onClose }: { isOpen?: boolean; onClo
                 );
               })}
               {!hq && <div className="px-2.5 py-1 text-[12.5px] text-[var(--hq-faint)]">Loading…</div>}
-            </>
-          )}
-        </nav>
-
-        <nav aria-label="Company" className="mt-1">
-          <Header id="company" title="Company" cur={companyOpen} />
-          {companyOpen && (
-            <>
-              <div className="px-1 mb-1.5">
-                <select
-                  aria-label="Active company"
-                  value={currentCompany?.id || ''}
-                  onChange={(e) => setCurrentCompany(companies.find((c) => c.id === e.target.value) || null)}
-                  className="w-full px-2.5 py-1.5 rounded-[9px] border border-[var(--hq-line-strong)] bg-[var(--hq-card)] text-[var(--hq-ink)] text-[13.5px] font-semibold [&>option]:bg-[var(--hq-card)]"
-                >
-                  {companies.length === 0 ? <option value="">No companies</option> : companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              {currentCompany && COMPANY_GROUPS.map((g) => (
-                <div key={g.title} className="mb-1">
-                  <div className="px-2.5 pt-1.5 pb-0.5 text-[11.5px] text-[var(--hq-faint)]">{g.title}</div>
-                  <div className="grid gap-0.5">{g.links.map(linkRow)}</div>
-                </div>
-              ))}
             </>
           )}
         </nav>

@@ -97,6 +97,31 @@ export const COMPANY_GROUPS: { title: string; links: NavLink[] }[] = [
 
 export const COMPANY_LINKS = COMPANY_GROUPS.flatMap((g) => g.links);
 
+/** The one company page: these tabs, in this order, split into groups by a thin line. */
+export const COMPANY_HOME = '/app/hq/company';
+export const COMPANY_TABS: { name: string; href: string; group: number; page: string }[] = [
+  { name: 'Overview', href: COMPANY_HOME, group: 0, page: 'Company overview' },
+  { name: 'Financials', href: '/app/financials', group: 1, page: 'Financial Hub' },
+  { name: 'Budget', href: '/app/budget', group: 1, page: 'Budget & Forecast' },
+  { name: 'Valuation', href: '/app/valuation', group: 1, page: 'Valuation Engine' },
+  { name: 'Profile', href: '/app/business-profile', group: 2, page: 'Business Profile' },
+  { name: 'Analytics', href: '/app/google-analytics', group: 2, page: 'Google Analytics' },
+  { name: 'App Stores', href: '/app/app-stores-detail', group: 2, page: 'App Stores' },
+  { name: 'Board', href: '/app/projects', group: 3, page: 'Project Board' },
+  { name: 'Documents', href: '/app/documents', group: 3, page: 'Document Library' },
+  { name: 'Whitepaper', href: '/app/whitepaper', group: 3, page: 'Whitepaper' },
+  { name: 'Deck', href: '/app/deck-builder', group: 3, page: 'AI Deck Builder' },
+  { name: 'Team', href: '/app/team', group: 4, page: 'Team Management' },
+  { name: 'Investors', href: '/app/investor-portal', group: 4, page: 'Investor Portal' },
+  { name: 'Activity', href: '/app/activity', group: 4, page: 'Activity Logs' },
+];
+
+/** Which company tab a path belongs to, if any. Budget's sub-pages count; the portfolio budget does not. */
+export function companyTabFor(pathname: string) {
+  return COMPANY_TABS.find((t) => pathname === t.href || (t.href !== COMPANY_HOME && pathname.startsWith(t.href + '/') && !pathname.startsWith('/app/budget/consolidated'))) || null;
+}
+export const isCompanyPath = (pathname: string) => companyTabFor(pathname) !== null;
+
 /** Every page, for Ctrl K. */
 export function allPages(): { name: string; href: string; group: string }[] {
   return [
@@ -104,7 +129,8 @@ export function allPages(): { name: string; href: string; group: string }[] {
     ...TODAY_LINKS.map((l) => ({ ...l, group: 'Today' })),
     ...MONEY.links.map((l) => ({ ...l, name: l.name === 'Overview' ? 'Money overview' : l.name, group: 'Money' })),
     ...LOWER_SECTIONS.flatMap((s) => s.links.map((l) => ({ ...l, group: s.title }))),
-    ...COMPANY_GROUPS.flatMap((g) => g.links.map((l) => ({ ...l, group: 'Company' }))),
+    { name: 'Companies', href: COMPANY_HOME, group: 'Companies' },
+    ...COMPANY_TABS.filter((t) => t.href !== COMPANY_HOME).map((t) => ({ name: t.page, href: t.href, group: 'Companies' })),
   ];
 }
 

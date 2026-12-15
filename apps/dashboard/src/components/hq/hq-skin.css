@@ -210,3 +210,10 @@ html:has(.hq-skin.hq-dark) body { background: #0A0A0A; }
   .hq-card-lifted, .hq-list-lifted { transform: none; }
   .hq-skin .hq-card-face { transition: none; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Company tabs: the old page sits inside a tab that already names it, */
+/* so its own title and subtitle are hidden. Its buttons stay.          */
+/* ------------------------------------------------------------------ */
+.hq-co-tab h1,
+.hq-co-tab h1 + p { display: none; }
