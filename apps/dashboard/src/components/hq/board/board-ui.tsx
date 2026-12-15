@@ -19,11 +19,12 @@ export function labelColor(name: string, labels: { name: string; color: string }
   return COLORS[h % COLORS.length];
 }
 
+/** A label as colored text (no pill). */
 export function LabelChip({ name, color, small, onClick, title }: { name: string; color: LabelColor; small?: boolean; onClick?: () => void; title?: string }) {
-  const cls = `inline-flex items-center max-w-full rounded-[6px] font-semibold text-[var(--hq-on-color)] truncate ${small ? 'h-[18px] px-1.5 text-[11px]' : 'h-7 px-2.5 text-[12.5px]'}`;
-  const style = { background: SOLID[color] };
+  const cls = `inline-flex items-center max-w-full font-semibold truncate ${small ? 'text-[12px]' : 'text-[13.5px]'}`;
+  const style = { color: SOLID[color] };
   return onClick
-    ? <button type="button" onClick={onClick} title={title} className={`${cls} hover:brightness-110`} style={style}>{name}</button>
+    ? <button type="button" onClick={onClick} title={title} className={`${cls} hover:underline underline-offset-2`} style={style}>{name}</button>
     : <span className={cls} style={style} title={title}>{name}</span>;
 }
 
@@ -53,10 +54,10 @@ export function dueLabel(iso: string, withTime = false) {
 }
 
 export const DUE_STYLE: Record<DueState, string> = {
-  done: 'bg-[var(--hq-sage)] text-[var(--hq-on-color)]',
-  overdue: 'bg-[var(--hq-terra)] text-[var(--hq-on-color)]',
-  soon: 'bg-[var(--hq-ochre)] text-[var(--hq-on-color)]',
-  later: 'bg-[var(--hq-well)] text-[var(--hq-muted)]',
+  done: 'text-[var(--hq-sage-ink)]',
+  overdue: 'text-[var(--hq-terra-ink)]',
+  soon: 'text-[var(--hq-ochre)]',
+  later: 'text-[var(--hq-muted)]',
 };
 export const DUE_WORD: Record<DueState, string> = { done: 'Done', overdue: 'Overdue', soon: 'Due soon', later: '' };
 

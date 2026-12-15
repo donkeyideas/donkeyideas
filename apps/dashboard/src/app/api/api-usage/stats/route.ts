@@ -54,6 +54,13 @@ function calculateCost(
   return inputCost + outputCost;
 }
 
+// Use the cost saved with the call when there is one (HQ saves the exact cost,
+// including prompt caching); fall back to the price table for older rows.
+function costOfRow(u: any): number {
+  const saved = Number(u.cost);
+  return saved > 0 ? saved : calculateCost(u.provider, u.model, u.promptTokens || 0, u.completionTokens || 0);
+}
+
 // GET /api/api-usage/stats - Get API usage statistics
 export async function GET(request: NextRequest) {
   try {
@@ -142,7 +149,7 @@ export async function GET(request: NextRequest) {
 
     // Calculate totals
     const totalCalls = usage.length;
-    const totalCost = usage.reduce((sum: number, u: any) => sum + calculateCost(u.provider, u.model, u.promptTokens || 0, u.completionTokens || 0), 0);
+    const totalCost = usage.reduce((sum: number, u: any) => sum + costOfRow(u), 0);
     const totalTokens = usage.reduce((sum: number, u: any) => sum + (u.totalTokens || 0), 0);
 
     // Group by provider
@@ -151,7 +158,7 @@ export async function GET(request: NextRequest) {
       const existing = byProviderMap.get(u.provider) || { calls: 0, cost: 0, tokens: 0 };
       byProviderMap.set(u.provider, {
         calls: existing.calls + 1,
-        cost: existing.cost + calculateCost(u.provider, u.model, u.promptTokens || 0, u.completionTokens || 0),
+        cost: existing.cost + costOfRow(u),
         tokens: existing.tokens + (u.totalTokens || 0),
       });
     });
@@ -169,7 +176,7 @@ export async function GET(request: NextRequest) {
       promptTokens: u.promptTokens || 0,
       completionTokens: u.completionTokens || 0,
       totalTokens: u.totalTokens || 0,
-      cost: calculateCost(u.provider, u.model, u.promptTokens || 0, u.completionTokens || 0),
+      cost: costOfRow(u),
       createdAt: u.createdAt.toISOString(),
     }));
 
@@ -180,7 +187,7 @@ export async function GET(request: NextRequest) {
       const existing = dailyMap.get(date) || { calls: 0, cost: 0, tokens: 0 };
       dailyMap.set(date, {
         calls: existing.calls + 1,
-        cost: existing.cost + calculateCost(u.provider, u.model, u.promptTokens || 0, u.completionTokens || 0),
+        cost: existing.cost + costOfRow(u),
         tokens: existing.tokens + (u.totalTokens || 0),
       });
     });

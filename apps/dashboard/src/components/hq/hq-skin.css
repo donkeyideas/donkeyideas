@@ -107,9 +107,11 @@ html:has(.hq-skin.hq-dark) body { background: #0A0A0A; }
   [class~="[.light_&]:text-slate-600"], [class~="[.light_&]:text-slate-500"]) { color: var(--hq-muted); }
 .hq-skin .hq-classic :is([class~="text-white/50"], [class~="text-white/40"], [class~="text-white/30"], [class~="[.light_&]:text-slate-400"]) { color: var(--hq-faint); }
 .hq-skin .hq-classic :is([class~="text-red-300"], [class~="text-red-400"], [class~="text-red-500"], [class~="text-red-600"], [class~="[.light_&]:text-red-600"]) { color: var(--hq-terra-ink); }
-.hq-skin .hq-classic :is([class~="text-green-300"], [class~="text-green-400"], [class~="text-green-500"], [class~="text-green-600"], [class~="text-emerald-400"], [class~="text-emerald-500"], [class~="[.light_&]:text-green-600"]) { color: var(--hq-sage-ink); }
+.hq-skin .hq-classic :is([class~="text-green-300"], [class~="text-green-400"], [class~="text-emerald-300"], [class~="text-green-500"], [class~="text-green-600"], [class~="text-emerald-400"], [class~="text-emerald-500"], [class~="[.light_&]:text-green-600"]) { color: var(--hq-sage-ink); }
 .hq-skin .hq-classic :is([class~="text-blue-300"], [class~="text-blue-400"], [class~="text-blue-500"], [class~="text-blue-600"], [class~="[.light_&]:text-blue-600"]) { color: var(--hq-blue); }
-.hq-skin .hq-classic :is([class~="text-yellow-400"], [class~="text-yellow-500"], [class~="text-orange-400"], [class~="text-orange-500"], [class~="text-amber-400"], [class~="text-amber-500"]) { color: var(--hq-ochre); }
+.hq-skin .hq-classic :is([class~="text-yellow-300"], [class~="text-yellow-400"], [class~="text-yellow-500"], [class~="text-orange-300"], [class~="text-orange-400"], [class~="text-orange-500"], [class~="text-amber-300"], [class~="text-amber-400"], [class~="text-amber-500"]) { color: var(--hq-ochre); }
+.hq-skin .hq-classic :is([class~="text-purple-300"], [class~="text-purple-400"], [class~="text-purple-500"], [class~="text-pink-400"]) { color: var(--hq-plum); }
+.hq-skin .hq-classic :is([class~="text-gray-300"], [class~="text-gray-200"], [class~="text-slate-300"]) { color: var(--hq-muted); }
 .hq-skin .hq-classic :is([class~="hover:text-white"], [class~="[.light_&]:hover:text-slate-900"]):hover { color: var(--hq-ink); }
 
 /* Surfaces */
@@ -144,6 +146,22 @@ html:has(.hq-skin.hq-dark) body { background: #0A0A0A; }
 .hq-skin .hq-classic :is([class~="bg-blue-500"], [class~="bg-blue-600"]) * { color: var(--hq-card); }
 .hq-skin .hq-classic :is([class~="hover:bg-blue-600"], [class~="hover:bg-blue-700"]):hover { background: var(--hq-ink); opacity: 0.9; }
 .hq-skin .hq-classic :is([class~="bg-red-500"], [class~="bg-red-600"]) { background: var(--hq-terra); color: var(--hq-on-color); }
+
+/* No pills: small badges render as plain colored text. */
+.hq-skin .hq-classic :is(span, div[class~="inline-flex"], div[class~="inline-block"]):is([class*="text-xs"], [class*="text-[10px]"], [class*="text-[11px]"]):is([class*=" bg-"], [class^="bg-"]):is([class~="rounded-full"], [class~="rounded"], [class~="rounded-md"], [class~="rounded-lg"]) {
+  background: none !important;
+  border-color: transparent !important;
+  border-width: 0 !important;
+  box-shadow: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  font-weight: 600;
+}
+/* Badges that were solid color: keep the color as the text color. */
+.hq-skin .hq-classic span:is([class~="bg-blue-500"], [class~="bg-blue-600"]):is([class*="text-xs"], [class*="text-[10px]"], [class*="text-[11px]"]) { color: var(--hq-blue) !important; }
+.hq-skin .hq-classic span:is([class~="bg-red-500"], [class~="bg-red-600"]):is([class*="text-xs"], [class*="text-[10px]"], [class*="text-[11px]"]) { color: var(--hq-terra-ink) !important; }
+.hq-skin .hq-classic span:is([class~="bg-green-500"], [class~="bg-green-400"], [class~="bg-emerald-500"]):is([class*="text-xs"], [class*="text-[10px]"], [class*="text-[11px]"]) { color: var(--hq-sage-ink) !important; }
+.hq-skin .hq-classic span:is([class~="bg-yellow-500"], [class~="bg-orange-500"]):is([class*="text-xs"], [class*="text-[10px]"], [class*="text-[11px]"]) { color: var(--hq-ochre) !important; }
 
 /* Rounded corners closer to the mock */
 .hq-skin .hq-classic button[class~="rounded-md"], .hq-skin .hq-classic button[class~="rounded-lg"], .hq-skin .hq-classic a[class~="rounded-md"] { border-radius: 10px; }

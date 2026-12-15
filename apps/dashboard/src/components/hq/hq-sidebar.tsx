@@ -73,7 +73,7 @@ export function HqSidebar({ isOpen = false, onClose }: { isOpen?: boolean; onClo
     return (
       <Link key={l.href} href={l.href} onClick={onClose} className={`${item(pathname === l.href)} justify-between`}>
         <span className="truncate">{l.name}</span>
-        {count > 0 && <span className={`text-[12px] tabular-nums ${l.badge === 'messages' ? 'px-1.5 rounded-full bg-[var(--hq-terra)] text-[var(--hq-on-color)] font-semibold' : 'text-[var(--hq-muted)]'}`}>{count > 99 ? '99+' : count}</span>}
+        {count > 0 && <span className={`text-[12px] tabular-nums ${l.badge === 'messages' ? 'text-[var(--hq-terra-ink)] font-semibold' : 'text-[var(--hq-muted)]'}`}>{count > 99 ? '99+' : count}</span>}
       </Link>
     );
   };

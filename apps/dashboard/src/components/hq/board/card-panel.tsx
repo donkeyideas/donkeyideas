@@ -137,7 +137,7 @@ export function CardPanel({ card, lists, labels, features, send, onClose }: {
             <div className="flex flex-wrap gap-6 mt-5">
               <div>
                 <div className="text-[12px] font-semibold text-[var(--hq-muted)] mb-1.5">Labels</div>
-                <div className="flex flex-wrap gap-1.5 items-center">
+                <div className="flex flex-wrap gap-x-3 gap-y-1 items-center">
                   {card.tags.map((t) => <LabelChip key={t} name={t} color={labelColor(t, labels)} onClick={() => setLabelOpen(true)} />)}
                   <button type="button" onClick={() => setLabelOpen((o) => !o)} aria-label="Add a label" className="h-7 w-8 grid place-items-center rounded-[6px] bg-[var(--hq-well)] text-[var(--hq-muted)] hover:text-[var(--hq-ink)]"><Icon.plus /></button>
                 </div>
@@ -156,7 +156,7 @@ export function CardPanel({ card, lists, labels, features, send, onClose }: {
                     <input type="datetime-local" value={dueLocal} disabled={!features}
                       onChange={(e) => { const iso = e.target.value ? new Date(e.target.value).toISOString() : null; update({ dueAt: iso }, { dueAt: iso }); }}
                       className="h-8 px-2 rounded-[8px] border border-[var(--hq-line-strong)] bg-[var(--hq-card)] text-[13.5px] text-[var(--hq-ink)]" />
-                    {ds && ds !== 'later' && <span className={`px-2 h-6 inline-flex items-center rounded-[6px] text-[12px] font-semibold ${DUE_STYLE[ds]}`}>{DUE_WORD[ds]}</span>}
+                    {ds && ds !== 'later' && <span className={`text-[12.5px] font-semibold ${DUE_STYLE[ds]}`}>{DUE_WORD[ds]}</span>}
                     {card.dueAt && features && <button type="button" onClick={() => update({ dueAt: null, dueDone: false }, { dueAt: null, dueDone: false })} className="text-[12.5px] text-[var(--hq-muted)] underline underline-offset-2 hover:text-[var(--hq-ink)]">Remove</button>}
                   </div>
                 </div>

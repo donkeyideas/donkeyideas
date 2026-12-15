@@ -42,7 +42,7 @@ const CardFace = forwardRef<HTMLDivElement, { card: BoardCard; labels: BoardPayl
         className={`hq-card-face group relative rounded-[11px] border text-left select-none ${ghost ? 'bg-[var(--hq-line)] border-transparent' : 'bg-[var(--hq-card)] border-[var(--hq-line)]'} ${lifted ? 'hq-card-lifted' : ''} ${dim || temp ? 'opacity-60' : ''} ${className}`}>
         <div className={ghost ? 'invisible' : ''}>
           {card.tags.length > 0 && (
-            <div className="flex flex-wrap gap-1 px-2.5 pt-2.5">
+            <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 px-2.5 pt-2.5">
               {card.tags.map((t) => <LabelChip key={t} name={t} color={labelColor(t, labels)} small />)}
             </div>
           )}
@@ -50,13 +50,13 @@ const CardFace = forwardRef<HTMLDivElement, { card: BoardCard; labels: BoardPayl
           {(ds || card.description || total > 0) && (
             <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5 -mt-0.5 text-[12px] text-[var(--hq-muted)]">
               {ds && card.dueAt && (
-                <span className={`inline-flex items-center gap-1 h-[22px] px-1.5 rounded-[6px] font-semibold ${DUE_STYLE[ds]}`} title={`Due ${dueLabel(card.dueAt, true)}`}>
+                <span className={`inline-flex items-center gap-1 h-[22px] font-semibold ${DUE_STYLE[ds]}`} title={`Due ${dueLabel(card.dueAt, true)}`}>
                   <Icon.clock />{dueLabel(card.dueAt)}
                 </span>
               )}
               {card.description && <span className="inline-flex items-center h-[22px] px-1" title="Has a description"><Icon.lines /></span>}
               {total > 0 && (
-                <span className={`inline-flex items-center gap-1 h-[22px] px-1.5 rounded-[6px] tabular-nums ${done === total ? 'bg-[var(--hq-sage)] text-[var(--hq-on-color)] font-semibold' : ''}`} title="Checklist">
+                <span className={`inline-flex items-center gap-1 h-[22px] tabular-nums ${done === total ? 'text-[var(--hq-sage-ink)] font-semibold' : ''}`} title="Checklist">
                   <Icon.check />{done}/{total}
                 </span>
               )}
@@ -511,7 +511,7 @@ export function BoardView() {
             const on = labelFilter.some((f) => f.toLowerCase() === n.toLowerCase());
             return (
               <button key={n} type="button" aria-pressed={on} onClick={() => setLabelFilter((f) => (on ? f.filter((x) => x.toLowerCase() !== n.toLowerCase()) : [...f, n]))}
-                className={`rounded-[7px] transition-opacity ${on ? 'ring-2 ring-[var(--hq-ink)] ring-offset-1 ring-offset-[var(--hq-bg-solid)]' : labelFilter.length ? 'opacity-45 hover:opacity-80' : 'hover:opacity-85'}`}>
+                className={`px-1 transition-opacity ${on ? 'underline decoration-2 underline-offset-4' : labelFilter.length ? 'opacity-45 hover:opacity-80' : 'hover:opacity-85'}`}>
                 <LabelChip name={n} color={labelColor(n, data.labels)} small />
               </button>
             );
