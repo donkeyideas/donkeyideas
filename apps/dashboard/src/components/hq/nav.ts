@@ -10,6 +10,7 @@ export const BOARD_LINK: NavLink = { name: 'Project Board', href: '/app/hq/board
 export const TODAY_LINKS: NavLink[] = [
   { name: 'Today', href: '/app/today' },
   { name: 'Briefing', href: '/app/hq/briefing', badge: 'ranked' },
+  { name: 'Engine room', href: '/app/hq/engine' },
   { name: 'Ask the agent', href: '/app/hq/ask' },
 ];
 
@@ -56,7 +57,6 @@ export const LOWER_SECTIONS: NavSection[] = [
     links: [
       { name: 'AI Assistant', href: '/app/ai-assistant' },
       { name: 'Portfolio Agent', href: '/app/portfolio-agent' },
-      { name: 'Engine room', href: '/app/hq/engine' },
       { name: 'Classic dashboard', href: '/app/dashboard' },
       { name: 'Settings', href: '/app/settings' },
     ],
