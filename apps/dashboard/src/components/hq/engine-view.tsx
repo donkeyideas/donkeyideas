@@ -42,7 +42,7 @@ function LiveConnections() {
 
 const SCHEDULE: [string, string][] = [
   ['Every day, 6:00 AM', 'Morning briefing for every project, emailed. On Sundays it is the weekly deep dive on the stronger model.'],
-  ['Noon and 6:00 PM', 'Refresh. The model is only called if the list of problems changed.'],
+  ['Every day, 6:00 PM', 'Evening refresh, no email. The model is only called if the list of problems changed since the morning.'],
   ['Any time', 'Run the agent now, and Ask. Both count against the same budget.'],
 ];
 

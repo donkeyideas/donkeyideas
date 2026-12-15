@@ -12,10 +12,6 @@
     },
     {
       "path": "/api/cron/hq?kind=refresh",
-      "schedule": "0 17 * * *"
-    },
-    {
-      "path": "/api/cron/hq?kind=refresh",
       "schedule": "0 23 * * *"
     }
   ]

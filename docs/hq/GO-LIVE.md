@@ -93,8 +93,8 @@ and keep auto-reload off.
 ## 5. Merge and deploy
 
 Merge `feat/hq` into `main` and push. Then in Vercel, project `donkeyideas`,
-Settings, Cron Jobs: three HQ jobs should be listed (11:00, 17:00, 23:00 UTC = 6 AM,
-noon and 6 PM New York in winter), plus the June agent's 06:00 job if Vercel builds
+Settings, Cron Jobs: two HQ jobs should be listed (11:00 and 23:00 UTC = 6 AM and
+6 PM New York in winter), plus the June agent's 06:00 job if Vercel builds
 from `apps/dashboard`. The schedule is in both `vercel.json` and
 `apps/dashboard/vercel.json`, so it registers whichever folder Vercel builds from.
 The June cron was only in `apps/dashboard/vercel.json`, which is likely why it
