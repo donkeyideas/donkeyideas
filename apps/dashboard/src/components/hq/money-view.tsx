@@ -39,7 +39,7 @@ function Line({ label, value, strong, indent, tone }: { label: string; value: nu
 
 function Ratio({ label, value, note, state }: { label: string; value: string; note: string; state: 'ok' | 'warn' | 'bad' | 'none' }) {
   const t = useTone();
-  const color = state === 'bad' ? t.down : state === 'ok' ? t.up : state === 'warn' ? (t.light ? 'text-amber-700' : 'text-amber-400') : t.text;
+  const color = state === 'bad' ? t.down : state === 'ok' ? t.up : state === 'warn' ? t.warn : t.text;
   return (
     <div className={`py-2.5 border-b last:border-0 ${t.line}`}>
       <div className="flex justify-between gap-4 text-[14px]">
@@ -224,7 +224,7 @@ export function MoneyView() {
         <div className="flex items-center gap-2 flex-wrap">
           <label className={`text-[13px] ${t.muted}`} htmlFor="hq-month">Period</label>
           <select id="hq-month" value={month} onChange={(e) => setMonth(e.target.value)}
-            className={`px-3 py-1.5 rounded-lg border text-[13.5px] font-semibold ${t.light ? 'bg-white border-slate-300 text-slate-900 [&>option]:bg-white' : 'bg-white/[0.04] border-white/15 text-white [&>option]:bg-[#141414]'}`}>
+            className="px-3 py-1.5 rounded-lg border text-[13.5px] font-semibold bg-[var(--hq-card)] border-[var(--hq-line-strong)] text-[var(--hq-ink)] [&>option]:bg-[var(--hq-card)]">
             <option value="">All time</option>
             {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
           </select>

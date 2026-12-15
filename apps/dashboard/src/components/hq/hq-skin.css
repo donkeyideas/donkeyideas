@@ -1,0 +1,194 @@
+/* HQ look: the mock's sandstone palette, plus a warm dark take.
+   Everything is scoped to .hq-skin (the app frame in HQ mode), so the
+   classic dashboard is never affected. */
+
+.hq-skin {
+  --hq-bg: linear-gradient(180deg, #F1E8DA 0%, #E6D9C5 100%);
+  --hq-bg-solid: #EDE3D3;
+  --hq-card: #FFFCF7;
+  --hq-well: #F5EEE2;
+  --hq-raised: #FFFFFF;
+  --hq-ink: #2A2019;
+  --hq-muted: rgba(42, 32, 25, 0.68);
+  --hq-faint: rgba(42, 32, 25, 0.5);
+  --hq-line: rgba(42, 32, 25, 0.14);
+  --hq-line-strong: rgba(42, 32, 25, 0.24);
+  --hq-terra: #B5502B;
+  --hq-terra-ink: #9C3F1D;
+  --hq-terra-wash: #F6E4D9;
+  --hq-ochre: #986A14;
+  --hq-ochre-wash: #F3E8CC;
+  --hq-sage: #587A54;
+  --hq-sage-ink: #46663F;
+  --hq-sage-wash: #E2EBDD;
+  --hq-blue: #286EA2;
+  --hq-blue-wash: #D9E5EE;
+  --hq-plum: #7A4A6E;
+  --hq-plum-wash: #EDE0EA;
+  --hq-taupe: #9A8B78;
+  --hq-shadow: 0 18px 34px -26px rgba(73, 52, 30, 0.5);
+  --hq-shadow-lift: 0 22px 40px -18px rgba(73, 52, 30, 0.55);
+  --hq-backdrop: rgba(42, 32, 25, 0.32);
+  --hq-list: #EBE1D1;
+  --hq-on-color: #FFFCF7;
+  color-scheme: light;
+  background: var(--hq-bg);
+  color: var(--hq-ink);
+  font-family: var(--font-hq-sans), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+.hq-skin.hq-dark {
+  --hq-bg: linear-gradient(180deg, #1D1814 0%, #15110E 100%);
+  --hq-bg-solid: #1A1512;
+  --hq-card: #251F1A;
+  --hq-well: #2E2620;
+  --hq-raised: #2B241E;
+  --hq-ink: #F1E8DA;
+  --hq-muted: rgba(241, 232, 218, 0.7);
+  --hq-faint: rgba(241, 232, 218, 0.48);
+  --hq-line: rgba(241, 232, 218, 0.12);
+  --hq-line-strong: rgba(241, 232, 218, 0.22);
+  --hq-terra: #D9714A;
+  --hq-terra-ink: #EE8D66;
+  --hq-terra-wash: rgba(217, 113, 74, 0.17);
+  --hq-ochre: #D6A640;
+  --hq-ochre-wash: rgba(214, 166, 64, 0.16);
+  --hq-sage: #8DB386;
+  --hq-sage-ink: #A2C79A;
+  --hq-sage-wash: rgba(141, 179, 134, 0.16);
+  --hq-blue: #74ADDB;
+  --hq-blue-wash: rgba(116, 173, 219, 0.16);
+  --hq-plum: #C58FB8;
+  --hq-plum-wash: rgba(197, 143, 184, 0.16);
+  --hq-taupe: #A8998A;
+  --hq-shadow: 0 18px 34px -24px rgba(0, 0, 0, 0.85);
+  --hq-shadow-lift: 0 26px 44px -18px rgba(0, 0, 0, 0.9);
+  --hq-backdrop: rgba(0, 0, 0, 0.55);
+  --hq-list: #1F1A16;
+  --hq-on-color: #1A1512;
+  color-scheme: dark;
+}
+
+/* Page background behind everything (overscroll, short pages). */
+html:has(.hq-skin.hq-light) body { background: #E9DECD; }
+html:has(.hq-skin.hq-dark) body { background: #17130F; }
+
+.hq-skin .font-serif { font-family: var(--font-hq-serif), 'Iowan Old Style', 'Palatino Linotype', Georgia, serif; }
+.hq-skin ::selection { background: var(--hq-terra-wash); }
+
+/* Scrolls, with no visible scrollbar (sidebar, board). */
+.hq-noscrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.hq-noscrollbar::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* Floating AI button in HQ colors. */
+.hq-skin button[aria-label="Open AI Assistant"] { background: var(--hq-ink); color: var(--hq-card); box-shadow: var(--hq-shadow-lift); }
+
+/* ------------------------------------------------------------------ */
+/* Classic pages opened inside HQ (.hq-page wraps them). The HQ frame   */
+/* carries no light/dark/blue class, so classic pages render their base */
+/* classes, which are mapped here onto the mock palette (light or dark).*/
+/* HQ's own screens use the --hq-* variables directly.                 */
+/* ------------------------------------------------------------------ */
+
+.hq-skin .hq-page.hq-classic { font-family: var(--font-hq-sans), system-ui, sans-serif; color: var(--hq-ink); }
+.hq-skin .hq-page.hq-classic h1 {
+  font-family: var(--font-hq-serif), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  font-size: clamp(32px, 3.4vw, 46px);
+  line-height: 1.05;
+}
+
+/* Text */
+.hq-skin .hq-classic :is([class~="text-white"], [class~="text-white/90"], [class~="text-white/80"], [class~="text-slate-900"], [class~="text-slate-800"],
+  [class~="[.light_&]:text-slate-900"], [class~="[.light_&]:text-slate-800"], [class~="[.light_&]:text-slate-700"], [class~="dark:text-white"]) { color: var(--hq-ink); }
+.hq-skin .hq-classic :is([class~="text-white/70"], [class~="text-white/60"], [class~="text-slate-400"], [class~="text-slate-500"], [class~="text-slate-600"], [class~="text-gray-400"], [class~="text-gray-500"],
+  [class~="[.light_&]:text-slate-600"], [class~="[.light_&]:text-slate-500"]) { color: var(--hq-muted); }
+.hq-skin .hq-classic :is([class~="text-white/50"], [class~="text-white/40"], [class~="text-white/30"], [class~="[.light_&]:text-slate-400"]) { color: var(--hq-faint); }
+.hq-skin .hq-classic :is([class~="text-red-300"], [class~="text-red-400"], [class~="text-red-500"], [class~="text-red-600"], [class~="[.light_&]:text-red-600"]) { color: var(--hq-terra-ink); }
+.hq-skin .hq-classic :is([class~="text-green-300"], [class~="text-green-400"], [class~="text-green-500"], [class~="text-green-600"], [class~="text-emerald-400"], [class~="text-emerald-500"], [class~="[.light_&]:text-green-600"]) { color: var(--hq-sage-ink); }
+.hq-skin .hq-classic :is([class~="text-blue-300"], [class~="text-blue-400"], [class~="text-blue-500"], [class~="text-blue-600"], [class~="[.light_&]:text-blue-600"]) { color: var(--hq-blue); }
+.hq-skin .hq-classic :is([class~="text-yellow-400"], [class~="text-yellow-500"], [class~="text-orange-400"], [class~="text-orange-500"], [class~="text-amber-400"], [class~="text-amber-500"]) { color: var(--hq-ochre); }
+.hq-skin .hq-classic :is([class~="hover:text-white"], [class~="[.light_&]:hover:text-slate-900"]):hover { color: var(--hq-ink); }
+
+/* Surfaces */
+.hq-skin .hq-classic :is([class~="bg-[#0F0F0F]"], [class~="bg-[#0A0A0A]"], [class~="bg-[#1a1a1a]"], [class~="bg-[#1A1A1A]"], [class~="bg-[#141414]"], [class~="bg-[#0b1220]"],
+  [class~="[.light_&]:bg-white"], [class~="[.light_&]:bg-[#F5F5DC]"], [class~="bg-slate-800/50"], [class~="bg-slate-900"]) {
+  background: var(--hq-card);
+}
+.hq-skin .hq-classic [class~="bg-[#0F0F0F]"][class~="rounded-lg"] {
+  border-radius: 16px;
+  box-shadow: var(--hq-shadow);
+  border-color: var(--hq-line);
+}
+.hq-skin .hq-classic :is([class~="bg-white/5"], [class~="bg-white/10"], [class~="bg-white/20"], [class~="[.light_&]:bg-slate-100"], [class~="[.light_&]:bg-slate-200"], [class~="bg-black/20"], [class~="bg-black/30"], [class~="bg-slate-100"]) { background: var(--hq-well); }
+.hq-skin .hq-classic :is([class~="hover:bg-white/5"], [class~="hover:bg-white/10"], [class~="hover:bg-black/30"], [class~="[.light_&]:hover:bg-slate-200"], [class~="[.light_&]:hover:bg-slate-100"]):hover { background: var(--hq-well); }
+.hq-skin .hq-classic :is([class~="bg-blue-500/10"], [class~="bg-blue-500/20"], [class~="bg-blue-500/30"]) { background: var(--hq-blue-wash); }
+.hq-skin .hq-classic :is([class~="bg-red-500/10"], [class~="bg-red-500/20"], [class~="bg-red-500/30"], [class~="bg-red-900/20"]) { background: var(--hq-terra-wash); }
+.hq-skin .hq-classic :is([class~="bg-green-500/10"], [class~="bg-green-500/20"], [class~="bg-emerald-500/10"]) { background: var(--hq-sage-wash); }
+.hq-skin .hq-classic :is([class~="bg-yellow-500/10"], [class~="bg-yellow-500/20"], [class~="bg-orange-500/10"], [class~="bg-amber-500/10"]) { background: var(--hq-ochre-wash); }
+.hq-skin .hq-classic :is([class~="bg-green-400"], [class~="bg-green-500"], [class~="bg-emerald-500"]) { background: var(--hq-sage); }
+.hq-skin .hq-classic :is([class~="bg-yellow-500"], [class~="bg-orange-500"]) { background: var(--hq-ochre); }
+
+/* Lines */
+.hq-skin .hq-classic :is([class~="border-white/5"], [class~="border-white/10"], [class~="border-white/20"], [class~="border-slate-200"], [class~="border-slate-300"], [class~="border-slate-700/50"],
+  [class~="[.light_&]:border-slate-200"], [class~="[.light_&]:border-slate-300"], [class~="border-blue-500/30"]) { border-color: var(--hq-line); }
+.hq-skin .hq-classic :is([class~="border-red-500/30"], [class~="border-red-500/50"]) { border-color: color-mix(in srgb, var(--hq-terra) 35%, transparent); }
+.hq-skin .hq-classic :is([class~="border-green-500/30"], [class~="border-green-500/50"]) { border-color: color-mix(in srgb, var(--hq-sage) 35%, transparent); }
+.hq-skin .hq-classic :is([class~="border-yellow-500/30"], [class~="border-yellow-500/50"]) { border-color: color-mix(in srgb, var(--hq-ochre) 35%, transparent); }
+.hq-skin .hq-classic :is([class~="border-blue-500"], [class~="hover:border-blue-500"]:hover, [class~="focus:border-blue-500"]:focus) { border-color: var(--hq-terra); }
+
+/* Primary and danger buttons */
+.hq-skin .hq-classic :is([class~="bg-blue-500"], [class~="bg-blue-600"]) { background: var(--hq-ink); color: var(--hq-card); }
+.hq-skin .hq-classic :is([class~="bg-blue-500"], [class~="bg-blue-600"]) * { color: var(--hq-card); }
+.hq-skin .hq-classic :is([class~="hover:bg-blue-600"], [class~="hover:bg-blue-700"]):hover { background: var(--hq-ink); opacity: 0.9; }
+.hq-skin .hq-classic :is([class~="bg-red-500"], [class~="bg-red-600"]) { background: var(--hq-terra); color: var(--hq-on-color); }
+
+/* Rounded corners closer to the mock */
+.hq-skin .hq-classic button[class~="rounded-md"], .hq-skin .hq-classic button[class~="rounded-lg"], .hq-skin .hq-classic a[class~="rounded-md"] { border-radius: 10px; }
+
+/* Form fields */
+.hq-skin .hq-classic :is(input[type="text"], input[type="number"], input[type="date"], input[type="email"], input[type="password"], input[type="search"], input:not([type]), textarea, select) {
+  background: var(--hq-card);
+  border-color: var(--hq-line-strong);
+  color: var(--hq-ink);
+  border-radius: 10px;
+}
+.hq-skin .hq-classic :is(input, textarea)::placeholder { color: var(--hq-faint); }
+.hq-skin .hq-classic select option { background: var(--hq-card); color: var(--hq-ink); }
+.hq-skin .hq-classic :is(input, textarea, select):focus { border-color: var(--hq-terra); outline: none; box-shadow: 0 0 0 3px var(--hq-terra-wash); }
+
+/* Tables */
+.hq-skin .hq-classic table thead th { color: var(--hq-muted); font-weight: 500; }
+.hq-skin .hq-classic table tbody tr { border-color: var(--hq-line); }
+
+/* Modals from the classic components */
+.hq-skin .hq-classic :is([class~="bg-black/50"], [class~="bg-black/60"], [class~="bg-black/80"]) { background: var(--hq-backdrop); }
+
+/* ------------------------------------------------------------------ */
+/* Board and panels: motion                                            */
+/* ------------------------------------------------------------------ */
+.hq-skin .hq-card-face { box-shadow: 0 1px 0 var(--hq-line), 0 1px 2px rgba(42, 32, 25, 0.06); transition: box-shadow 160ms ease, transform 160ms ease, border-color 160ms ease; }
+.hq-skin .hq-card-face:hover { border-color: var(--hq-line-strong); box-shadow: 0 1px 0 var(--hq-line), 0 8px 18px -12px rgba(42, 32, 25, 0.45); }
+.hq-skin .hq-card-face:focus-visible { outline: 2px solid var(--hq-terra); outline-offset: 2px; }
+.hq-card-lifted { transform: rotate(3deg) scale(1.02); box-shadow: 0 24px 40px -14px rgba(42, 32, 25, 0.55) !important; cursor: grabbing; }
+.hq-list-lifted { transform: rotate(2deg); box-shadow: 0 26px 46px -16px rgba(42, 32, 25, 0.55); }
+
+.hq-board-scroll { scrollbar-width: thin; scrollbar-color: var(--hq-line-strong) transparent; }
+.hq-board-scroll::-webkit-scrollbar { height: 10px; }
+.hq-board-scroll::-webkit-scrollbar-thumb { background: var(--hq-line-strong); border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
+.hq-board-scroll::-webkit-scrollbar-track { background: transparent; }
+
+@keyframes hq-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hq-pop { from { opacity: 0; transform: translateY(6px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes hq-slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.hq-fade-in { animation: hq-fade 160ms ease-out; }
+.hq-pop-in { animation: hq-pop 180ms cubic-bezier(0.2, 0, 0, 1); }
+.hq-slide-in { animation: hq-slide 200ms cubic-bezier(0.2, 0, 0, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hq-fade-in, .hq-pop-in, .hq-slide-in { animation: none; }
+  .hq-card-lifted, .hq-list-lifted { transform: none; }
+  .hq-skin .hq-card-face { transition: none; }
+}

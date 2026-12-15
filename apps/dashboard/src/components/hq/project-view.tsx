@@ -76,7 +76,7 @@ function LineChart({ p }: { p: HqProject }) {
         <rect x={m.l} y={m.t} width={w - m.l - m.r} height={H - m.t - m.b} fill="transparent" onPointerMove={onMove} onPointerLeave={() => setHover(null)} />
       </svg>
       {hover != null && (
-        <div className="absolute pointer-events-none bg-slate-900 text-[#ffffff] text-[12.5px] rounded-lg px-2.5 py-1.5 whitespace-nowrap -translate-x-1/2 -translate-y-[130%]" style={{ left: x(hover), top: y(s[hover]) }}>
+        <div className="absolute pointer-events-none bg-[var(--hq-ink)] text-[var(--hq-card)] text-[12.5px] rounded-lg px-2.5 py-1.5 whitespace-nowrap -translate-x-1/2 -translate-y-[130%]" style={{ left: x(hover), top: y(s[hover]) }}>
           <b className="text-[14px] mr-1.5">{s[hover]}</b>{p.unit.toLowerCase()}, {dayLabel(p.seriesEndsOn, hover, n)}
         </div>
       )}

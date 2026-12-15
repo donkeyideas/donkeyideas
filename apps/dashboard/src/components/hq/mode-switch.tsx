@@ -46,19 +46,71 @@ export function useViewMode(): ViewMode {
   return mode;
 }
 
+// HQ's own Light / Dark switch (the mock's sandstone, or its warm dark take).
+// Separate from the classic Dark / Light / Blue setting.
+export type HqTheme = 'light' | 'dark';
+const HQ_THEME_KEY = 'hq-theme';
+const themeListeners = new Set<() => void>();
+function readHqTheme(): HqTheme {
+  try { return localStorage.getItem(HQ_THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
+}
+export function setHqTheme(t: HqTheme) {
+  try { localStorage.setItem(HQ_THEME_KEY, t); } catch { /* storage unavailable */ }
+  themeListeners.forEach((l) => l());
+}
+function subscribeTheme(l: () => void) {
+  themeListeners.add(l);
+  const onStorage = (e: StorageEvent) => { if (e.key === HQ_THEME_KEY) l(); };
+  window.addEventListener('storage', onStorage);
+  return () => { themeListeners.delete(l); window.removeEventListener('storage', onStorage); };
+}
+export function useHqTheme(): HqTheme {
+  return useSyncExternalStore(subscribeTheme, readHqTheme, () => 'light' as HqTheme);
+}
+
+/** Segmented control in the mock's style (HQ top bar). */
+export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { id: T; label: string; title?: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex items-center gap-0.5 rounded-full p-[3px] bg-[var(--hq-well)] border border-[var(--hq-line)]">
+      {options.map((o) => {
+        const on = value === o.id;
+        return (
+          <button key={o.id} type="button" aria-pressed={on} title={o.title} onClick={() => onChange(o.id)}
+            className={`px-3 py-1 rounded-full text-[12.5px] font-semibold transition-colors ${on ? 'bg-[var(--hq-card)] text-[var(--hq-ink)] shadow-[0_1px_2px_rgba(42,32,25,.18)]' : 'text-[var(--hq-muted)] hover:text-[var(--hq-ink)]'}`}>
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Classic / HQ in HQ's own style, for the HQ top bar. */
+export function HqModeSwitch() {
+  const router = useRouter();
+  const mode = useViewMode();
+  return (
+    <Segmented<ViewMode> label="Dashboard view" value={mode}
+      options={[{ id: 'classic', label: 'Classic', title: 'Your dashboard as it was' }, { id: 'hq', label: 'HQ', title: 'Today, Money and every project, organized' }]}
+      onChange={(to) => goMode(router, mode, to)} />
+  );
+}
+
+function goMode(router: ReturnType<typeof useRouter>, mode: ViewMode, to: ViewMode) {
+  if (to === mode) return;
+  setViewMode(to);
+  let last: string | null = null;
+  try { last = sessionStorage.getItem(LAST[to]); } catch { /* storage unavailable */ }
+  const ok = last && (to === 'hq' || !isHqPath(last));
+  router.push(ok ? last! : HOME[to]);
+}
+
 export function ModeSwitch() {
   const router = useRouter();
   const { theme } = useTheme();
   const mode = useViewMode();
 
-  const go = (to: ViewMode) => {
-    if (to === mode) return;
-    setViewMode(to);
-    let last: string | null = null;
-    try { last = sessionStorage.getItem(LAST[to]); } catch { /* storage unavailable */ }
-    const ok = last && (to === 'hq' || !isHqPath(last));
-    router.push(ok ? last! : HOME[to]);
-  };
+  const go = (to: ViewMode) => goMode(router, mode, to);
 
   const light = theme === 'light';
   const opts = [

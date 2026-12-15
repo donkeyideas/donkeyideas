@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useHq } from './use-hq';
 import { Mark, STATUS } from './ui';
-import { useTheme } from '@/contexts/theme-context';
 
 import { allPages } from './nav';
 
@@ -19,8 +18,6 @@ export function openSwitcher() {
 export function ProjectSwitcher() {
   const router = useRouter();
   const { report } = useHq();
-  const { theme } = useTheme();
-  const light = theme === 'light';
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
@@ -49,21 +46,21 @@ export function ProjectSwitcher() {
   const go = (href: string) => { setOpen(false); router.push(href); };
   return (
     <>
-      <div className="fixed inset-0 bg-black/40 z-[60]" onClick={() => setOpen(false)} />
-      <div role="dialog" aria-modal="true" aria-label="Jump to" className={`fixed left-1/2 top-[14vh] -translate-x-1/2 w-[min(560px,calc(100vw-28px))] rounded-2xl shadow-2xl z-[61] overflow-hidden ${light ? 'bg-white text-slate-900' : 'bg-[#141414] text-[#ffffff] border border-white/10'}`}>
+      <div className="fixed inset-0 bg-[var(--hq-backdrop)] z-[60]" onClick={() => setOpen(false)} />
+      <div role="dialog" aria-modal="true" aria-label="Jump to" className={`fixed left-1/2 top-[14vh] -translate-x-1/2 w-[min(560px,calc(100vw-28px))] rounded-2xl z-[61] overflow-hidden bg-[var(--hq-card)] text-[var(--hq-ink)] border border-[var(--hq-line)] shadow-[var(--hq-shadow-lift)]`}>
         <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} placeholder="Type a project or a page"
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => Math.min(items.length - 1, s + 1)); }
             if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); }
             if (e.key === 'Enter' && items[sel]) go(items[sel].href);
           }}
-          className={`w-full px-4 py-4 text-[16px] bg-transparent outline-none border-b ${light ? 'border-slate-200' : 'border-white/10'}`} aria-label="Jump to" />
+          className={`w-full px-4 py-4 text-[16px] bg-transparent outline-none border-b border-[var(--hq-line)] placeholder:text-[var(--hq-faint)]`} aria-label="Jump to" />
         <ul className="max-h-[52vh] overflow-auto p-1.5">
           {items.length === 0 && <li className="px-3 py-2.5 text-[14px] opacity-60">Nothing matches</li>}
           {items.map((x, i) => (
             <li key={x.href + x.label}>
               <button type="button" onMouseEnter={() => setSel(i)} onClick={() => go(x.href)}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[14.5px] ${i === sel ? (light ? 'bg-slate-100' : 'bg-white/10') : ''}`}>
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[14.5px] ${i === sel ? 'bg-[var(--hq-well)]' : ''}`}>
                 {x.status ? <Mark kind={x.status} /> : <span className="w-2.5" />}{x.label}<span className="ml-auto text-[12.5px] opacity-55">{x.sub}</span>
               </button>
             </li>

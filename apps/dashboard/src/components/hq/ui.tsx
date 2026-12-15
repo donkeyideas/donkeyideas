@@ -1,29 +1,31 @@
 'use client';
 
-// Shared HQ building blocks. Colors follow the app's theme switcher.
+// Shared HQ building blocks. Colors come from the mock's palette as CSS
+// variables (components/hq/hq-skin.css), so HQ's Light / Dark switch restyles
+// everything at once.
 import Link from 'next/link';
-import { useTheme } from '@/contexts/theme-context';
+import { useHqTheme } from './mode-switch';
 import type { HqItem, HqProject, ProjectStatus } from '@/lib/hq/types';
 
 export function useTone() {
-  const { theme } = useTheme();
-  const light = theme === 'light';
+  const light = useHqTheme() === 'light';
   return {
     light,
-    card: light ? 'bg-white border-slate-200' : 'bg-white/[0.04] border-white/10',
-    well: light ? 'bg-slate-100' : 'bg-white/[0.06]',
-    line: light ? 'border-slate-200' : 'border-white/10',
-    text: light ? 'text-slate-900' : 'text-[#ffffff]',
-    muted: light ? 'text-slate-600' : 'text-white/65',
-    faint: light ? 'text-slate-500' : 'text-white/45',
-    btn: light ? 'border-slate-300 bg-white hover:bg-slate-50 text-slate-900' : 'border-white/15 bg-white/[0.04] hover:bg-white/[0.08] text-white',
-    btnPrimary: light ? 'bg-slate-900 text-[#ffffff] hover:bg-slate-800 border-slate-900' : 'bg-white text-slate-900 hover:bg-white/90 border-white',
-    hover: light ? 'hover:bg-slate-50' : 'hover:bg-white/[0.03]',
-    up: light ? 'text-emerald-700' : 'text-emerald-400',
-    down: light ? 'text-red-700' : 'text-red-400',
-    blue: light ? '#2563eb' : '#60a5fa',
-    blueSoft: light ? 'rgba(37,99,235,.12)' : 'rgba(96,165,250,.15)',
-    taupe: light ? '#a8a29e' : 'rgba(255,255,255,.3)',
+    card: 'bg-[var(--hq-card)] border-[var(--hq-line)] shadow-[var(--hq-shadow)]',
+    well: 'bg-[var(--hq-well)]',
+    line: 'border-[var(--hq-line)]',
+    text: 'text-[var(--hq-ink)]',
+    muted: 'text-[var(--hq-muted)]',
+    faint: 'text-[var(--hq-faint)]',
+    btn: 'border-[var(--hq-line-strong)] bg-[var(--hq-card)] hover:bg-[var(--hq-well)] text-[var(--hq-ink)]',
+    btnPrimary: 'bg-[var(--hq-ink)] text-[var(--hq-card)] border-[var(--hq-ink)] hover:opacity-90',
+    hover: 'hover:bg-[var(--hq-well)]',
+    up: 'text-[var(--hq-sage-ink)]',
+    down: 'text-[var(--hq-terra-ink)]',
+    warn: 'text-[var(--hq-ochre)]',
+    blue: 'var(--hq-blue)',
+    blueSoft: 'var(--hq-blue-wash)',
+    taupe: 'var(--hq-taupe)',
   };
 }
 
@@ -34,11 +36,11 @@ export function Mark({ kind, className = '' }: { kind: ProjectStatus | HqItem['t
   const base = `inline-block w-2.5 h-2.5 flex-none ${className}`;
   switch (kind) {
     case 'needs': case 'broken': case 'bad':
-      return <span aria-hidden className={`${base} bg-red-600`} />;
+      return <span aria-hidden className={`${base} bg-[var(--hq-terra)]`} />;
     case 'watch': case 'warning': case 'warn':
-      return <span aria-hidden className={`${base} bg-amber-500 rotate-45 scale-[.85]`} />;
+      return <span aria-hidden className={`${base} bg-[var(--hq-ochre)] rotate-45 scale-[.85]`} />;
     case 'healthy': case 'good': case 'ok':
-      return <span aria-hidden className={`${base} bg-emerald-600 rounded-full`} />;
+      return <span aria-hidden className={`${base} bg-[var(--hq-sage)] rounded-full`} />;
     case 'building':
       return <span aria-hidden className={`${base} border-[1.5px] border-current opacity-70`} />;
     default:

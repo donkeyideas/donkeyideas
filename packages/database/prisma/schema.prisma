@@ -365,6 +365,7 @@ model Board {
 
   company Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   columns Column[]
+  hqLabels HqBoardLabel[]
 
   @@map("boards")
 }
@@ -377,6 +378,7 @@ model Column {
 
   board Board  @relation(fields: [boardId], references: [id], onDelete: Cascade)
   cards Card[]
+  hqMeta HqColumnMeta?
 
   @@map("columns")
 }
@@ -391,8 +393,45 @@ model Card {
   createdAt   DateTime @default(now())
 
   column Column @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  hqMeta HqCardMeta?
 
   @@map("cards")
+}
+
+// HQ Project Board extras (docs/hq/sql/03-board.sql). Separate tables so the
+// classic boards/columns/cards keep their exact shape.
+model HqCardMeta {
+  cardId     String    @id
+  dueAt      DateTime?
+  dueDone    Boolean   @default(false)
+  checklist  Json      @default("[]")
+  archivedAt DateTime?
+  updatedAt  DateTime  @updatedAt
+
+  card Card @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@map("hq_card_meta")
+}
+
+model HqColumnMeta {
+  columnId   String    @id
+  archivedAt DateTime?
+  updatedAt  DateTime  @updatedAt
+
+  column Column @relation(fields: [columnId], references: [id], onDelete: Cascade)
+
+  @@map("hq_column_meta")
+}
+
+model HqBoardLabel {
+  boardId String
+  name    String
+  color   String
+
+  board Board @relation(fields: [boardId], references: [id], onDelete: Cascade)
+
+  @@id([boardId, name])
+  @@map("hq_board_labels")
 }
 
 // Document Management

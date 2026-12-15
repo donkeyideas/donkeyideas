@@ -5,6 +5,8 @@
 export interface NavLink { name: string; href: string; badge?: 'ranked' | 'messages' }
 export interface NavSection { id: string; title: string; links: NavLink[]; defaultOpen: boolean }
 
+export const BOARD_LINK: NavLink = { name: 'Project Board', href: '/app/hq/board' };
+
 export const TODAY_LINKS: NavLink[] = [
   { name: 'Today', href: '/app/today' },
   { name: 'Briefing', href: '/app/hq/briefing', badge: 'ranked' },
@@ -45,7 +47,6 @@ export const LOWER_SECTIONS: NavSection[] = [
       { name: 'Blog Manager', href: '/app/blog' },
       { name: 'Social Posts', href: '/app/social-posts' },
       { name: 'Contact Messages', href: '/app/messages', badge: 'messages' },
-      { name: 'Project Board', href: '/app/consolidated-projects' },
     ],
   },
   {
@@ -99,6 +100,7 @@ export const COMPANY_LINKS = COMPANY_GROUPS.flatMap((g) => g.links);
 /** Every page, for Ctrl K. */
 export function allPages(): { name: string; href: string; group: string }[] {
   return [
+    { ...BOARD_LINK, group: 'Board' },
     ...TODAY_LINKS.map((l) => ({ ...l, group: 'Today' })),
     ...MONEY.links.map((l) => ({ ...l, name: l.name === 'Overview' ? 'Money overview' : l.name, group: 'Money' })),
     ...LOWER_SECTIONS.flatMap((s) => s.links.map((l) => ({ ...l, group: s.title }))),
