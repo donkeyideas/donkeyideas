@@ -5,10 +5,9 @@ import { Sidebar } from '@/components/dashboard/sidebar';
 import { TopBar } from '@/components/dashboard/top-bar';
 import { AIAssistant } from '@/components/ai/ai-assistant';
 import { ThemeProvider, useTheme } from '@/contexts/theme-context';
-import { usePathname } from 'next/navigation';
 import { HqSidebar } from '@/components/hq/hq-sidebar';
 import { ProjectSwitcher } from '@/components/hq/project-switcher';
-import { isHqPath } from '@/components/hq/mode-switch';
+import { useViewMode } from '@/components/hq/mode-switch';
 
 function AppLayoutContent({
   children,
@@ -18,9 +17,9 @@ function AppLayoutContent({
   const [showAIAssistant, setShowAIAssistant] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { theme } = useTheme();
-  // HQ mode (the Classic / HQ switch in the top bar): HQ pages get their own
-  // sidebar; every other page keeps the classic sidebar exactly as it was.
-  const hqMode = isHqPath(usePathname() || '');
+  // Classic / HQ switch (top bar). Classic mode shows the classic sidebar
+  // exactly as it was; HQ mode shows the HQ sidebar on every page.
+  const hqMode = useViewMode() === 'hq';
 
   // Close sidebar on resize to desktop
   useEffect(() => {

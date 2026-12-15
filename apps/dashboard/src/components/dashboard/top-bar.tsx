@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useTheme } from '@/contexts/theme-context';
 import { ModeSwitch } from '@/components/hq/mode-switch';
 
-const HQ_TITLES: Record<string, string> = { '/app/today': 'Today', '/app/hq/briefing': 'Briefing', '/app/hq/ask': 'Ask the agent', '/app/hq/engine': 'Engine room' };
+const HQ_TITLES: Record<string, string> = { '/app/today': 'Today', '/app/hq/briefing': 'Briefing', '/app/hq/ask': 'Ask the agent', '/app/hq/engine': 'Engine room', '/app/hq/money': 'Money' };
 
 interface TopBarProps {
   onMenuToggle?: () => void;

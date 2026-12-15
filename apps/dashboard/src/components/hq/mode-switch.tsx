@@ -1,43 +1,69 @@
 'use client';
 
-// The Classic / HQ switch in the top bar. Classic is the dashboard as it was
-// before HQ (finances, content, settings); HQ is the new daily briefing.
-// Each side remembers the last page you were on, so switching back lands you
-// where you left off.
-import { useEffect } from 'react';
+// The Classic / HQ switch in the top bar.
+// Classic: the dashboard exactly as it was. HQ: the same pages inside the HQ
+// sidebar, plus Today, Money and the project pages. The choice is remembered
+// on this browser; HQ-only pages always open in HQ. Each side also remembers
+// its last page, so switching back lands where you left off.
+import { useEffect, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from '@/contexts/theme-context';
 
+export type ViewMode = 'classic' | 'hq';
 export const isHqPath = (p: string) => p === '/app/today' || p.startsWith('/app/hq');
 
+const MODE_KEY = 'di-view-mode';
 const LAST = { classic: 'di-last-classic-page', hq: 'di-last-hq-page' } as const;
-const DEFAULT = { classic: '/app/dashboard', hq: '/app/today' } as const;
+const HOME = { classic: '/app/dashboard', hq: '/app/today' } as const;
 
-function read(key: string) {
-  try { return sessionStorage.getItem(key); } catch { return null; }
+const listeners = new Set<() => void>();
+function readMode(): ViewMode {
+  try { return localStorage.getItem(MODE_KEY) === 'hq' ? 'hq' : 'classic'; } catch { return 'classic'; }
+}
+export function setViewMode(m: ViewMode) {
+  try { localStorage.setItem(MODE_KEY, m); } catch { /* storage unavailable */ }
+  listeners.forEach((l) => l());
+}
+function subscribe(l: () => void) {
+  listeners.add(l);
+  const onStorage = (e: StorageEvent) => { if (e.key === MODE_KEY) l(); };
+  window.addEventListener('storage', onStorage);
+  return () => { listeners.delete(l); window.removeEventListener('storage', onStorage); };
 }
 
-export function ModeSwitch() {
+/** Current mode for this page. Used by the app layout to pick the sidebar. */
+export function useViewMode(): ViewMode {
   const pathname = usePathname() || '';
-  const router = useRouter();
-  const { theme } = useTheme();
-  const mode = isHqPath(pathname) ? 'hq' : 'classic';
-
+  const stored = useSyncExternalStore(subscribe, readMode, () => 'classic' as ViewMode);
+  const mode: ViewMode = isHqPath(pathname) ? 'hq' : stored;
+  useEffect(() => {
+    if (isHqPath(pathname) && readMode() !== 'hq') setViewMode('hq');
+  }, [pathname]);
   useEffect(() => {
     if (!pathname.startsWith('/app')) return;
     try { sessionStorage.setItem(LAST[mode], pathname); } catch { /* storage unavailable */ }
   }, [pathname, mode]);
+  return mode;
+}
 
-  const go = (to: 'classic' | 'hq') => {
+export function ModeSwitch() {
+  const router = useRouter();
+  const { theme } = useTheme();
+  const mode = useViewMode();
+
+  const go = (to: ViewMode) => {
     if (to === mode) return;
-    const last = read(LAST[to]);
-    router.push(last && (to === 'hq') === isHqPath(last) ? last : DEFAULT[to]);
+    setViewMode(to);
+    let last: string | null = null;
+    try { last = sessionStorage.getItem(LAST[to]); } catch { /* storage unavailable */ }
+    const ok = last && (to === 'hq' || !isHqPath(last));
+    router.push(ok ? last! : HOME[to]);
   };
 
   const light = theme === 'light';
   const opts = [
-    { id: 'classic' as const, label: 'Classic', title: 'Your dashboard: finances, projects, content' },
-    { id: 'hq' as const, label: 'HQ', title: 'The new daily briefing across all projects' },
+    { id: 'classic' as const, label: 'Classic', title: 'Your dashboard as it was' },
+    { id: 'hq' as const, label: 'HQ', title: 'Today, Money and every project, organized' },
   ];
 
   return (

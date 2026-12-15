@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useHq, itemHidden } from './use-hq';
 import { useTone, Mark, StatusLabel, Sparkline, Panel, Btn, Facts, SampleBanner, Delta, fmt, usd, ago, nyTime, nyDay, projectName, STATUS } from './ui';
 import type { HqItem, HqProject, HqReport } from '@/lib/hq/types';
+import { useMoney, monthKey, monthLabel } from './use-money';
 
 const ORDER = { needs: 0, watch: 1, healthy: 2, quiet: 3, building: 4 } as const;
 const HEAD = ['Nothing needs', 'One thing needs', 'Two things need', 'Three things need'];
@@ -152,6 +153,39 @@ function Feed({ report }: { report: HqReport }) {
   );
 }
 
+/** This month's money, from the same books as the classic dashboard. */
+function MoneyStrip() {
+  const t = useTone();
+  const m = monthKey(0);
+  const month = useMoney(m);
+  const books = useMoney();
+  const failed = month.error || books.error;
+  const d = month.data, b = books.data;
+  const cell = (label: string, value: string, tone?: 'up' | 'down', sub?: string) => (
+    <div className={`py-1 pr-4 lg:border-r last:border-0 ${t.line}`}>
+      <div className={`text-[12.5px] ${t.muted}`}>{label}</div>
+      <div className={`text-[22px] font-semibold tabular-nums leading-tight mt-0.5 ${tone === 'down' ? t.down : tone === 'up' ? t.up : t.text}`}>{value}</div>
+      {sub && <div className={`text-[12px] mt-0.5 ${t.faint}`}>{sub}</div>}
+    </div>
+  );
+  return (
+    <Panel title="Money" sub={`${monthLabel(m, true)} so far, from your books`} right={<Btn small href="/app/hq/money">Open Money</Btn>}>
+      {failed ? (
+        <p className={`text-[13.5px] ${t.down}`}>Could not load the books. Open Money for the details.</p>
+      ) : !d || !b ? (
+        <p className={`text-[13.5px] ${t.muted}`}>Loading the books…</p>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-y-3">
+          {cell('Cash today', usd(b.totalCashBalance), undefined, `${b.activeCompanies} companies`)}
+          {cell('Revenue', usd(d.totalRevenue))}
+          {cell('Expenses', usd(d.totalExpenses))}
+          {cell('Net', usd(d.netProfit), d.netProfit < 0 ? 'down' : d.netProfit > 0 ? 'up' : undefined)}
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 export function TodayView() {
   const t = useTone();
   const { report, error, rankedOpen } = useHq();
@@ -188,6 +222,10 @@ export function TodayView() {
         <Kpi label="Sites answering" value={`${report.totals.sitesUp} of ${report.totals.sitesChecked}`} sub={report.totals.sitesUp < report.totals.sitesChecked ? 'See the broken items' : 'All up'} />
         <Kpi label="Projects with data" value={`${report.coverage.withData} of ${report.coverage.projects}`} sub={report.coverage.missing.length ? <Link className="underline underline-offset-4" href="/app/hq/engine">{report.coverage.missing.length} need a login</Link> : 'All connected'} />
       </section>
+
+      <div className="mt-5">
+        <MoneyStrip />
+      </div>
 
       <div className="mt-5">
         <Panel title={`All ${report.projects.length}`} sub="Sorted by what needs you. Pick a project to open it." right={<div className={`flex gap-3 flex-wrap text-[12.5px] ${t.muted}`}>{(['needs', 'watch', 'healthy', 'quiet', 'building'] as const).map((k) => <span key={k} className="inline-flex items-center gap-1.5"><Mark kind={k} />{STATUS[k]}</span>)}</div>}>

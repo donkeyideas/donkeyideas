@@ -2,6 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useAppStore } from '@/lib/store';
+import { useCompanies } from '@/lib/hooks/use-companies';
+import { useMoney, monthKey, monthLabel } from './use-money';
+import { companyFor } from './nav';
 import { useHq } from './use-hq';
 import { ItemCard, RunStrip } from './today-view';
 import { useTone, Mark, StatusLabel, Panel, Btn, SampleBanner, Delta, fmt, usd, pct, ago, nyTime } from './ui';
@@ -79,6 +84,67 @@ function LineChart({ p }: { p: HqProject }) {
   );
 }
 
+const BOOK_LINKS = [
+  { name: 'Financial Hub', href: '/app/financials' },
+  { name: 'Budget & Forecast', href: '/app/budget' },
+  { name: 'Valuation Engine', href: '/app/valuation' },
+  { name: 'Business Profile', href: '/app/business-profile' },
+  { name: 'Document Library', href: '/app/documents' },
+  { name: 'Team Management', href: '/app/team' },
+];
+
+/** This project's company in the books: numbers plus its company pages.
+ *  Opening the project makes it the Active Company, so those pages open on it. */
+function BooksPanel({ p }: { p: HqProject }) {
+  const t = useTone();
+  const router = useRouter();
+  const { companies: stored, currentCompany, setCurrentCompany } = useAppStore();
+  const { data: list } = useCompanies();
+  const all: any[] = Array.isArray(list) ? list : Array.isArray(stored) ? stored : [];
+  const company = companyFor(all, p.companyMatch, p.name);
+  const m = monthKey(0);
+  const books = useMoney();
+  const month = useMoney(m);
+  useEffect(() => {
+    if (company && currentCompany?.id !== company.id) setCurrentCompany(company);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [company?.id]);
+
+  if (!all.length) return null;
+  if (!company) {
+    return (
+      <Panel title="Books" sub="No company in your books matches this project.">
+        <p className={`text-[13.5px] ${t.muted}`}>Add it from <Link className="underline underline-offset-4" href="/app/hq/money">Money</Link> with New company, using the project name.</p>
+      </Panel>
+    );
+  }
+  const row = books.data?.companies.find((c) => c.id === company.id);
+  const mrow = month.data?.companies.find((c) => c.id === company.id);
+  const open = (href: string) => { setCurrentCompany(company); router.push(href); };
+  const cell = (label: string, v: number | undefined, sub?: string, signed = false) => (
+    <div>
+      <dt className={`text-[12.5px] ${t.muted}`}>{label}</dt>
+      <dd className={`text-[18px] font-semibold tabular-nums mt-0.5 ${signed && (v ?? 0) < 0 ? t.down : t.text}`}>{v == null ? '–' : usd(v)}</dd>
+      {sub && <dd className={`text-[12px] ${t.faint}`}>{sub}</dd>}
+    </div>
+  );
+  return (
+    <Panel title="Books" sub={`${company.name}, all time. Cash as of today.`}>
+      {books.error ? (
+        <p className={`text-[13.5px] ${t.down}`}>Could not load the books.</p>
+      ) : (
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+          {cell('Revenue', row?.revenue, mrow ? `${usd(mrow.revenue)} in ${monthLabel(m, true)}` : undefined)}
+          {cell('Expenses', row?.expenses, mrow ? `${usd(mrow.expenses)} in ${monthLabel(m, true)}` : undefined)}
+          {cell('Net', row?.profit, undefined, true)}
+          {cell('Cash', row?.cashBalance)}
+        </dl>
+      )}
+      <div className="flex gap-2 flex-wrap mt-4">{BOOK_LINKS.map((l) => <Btn key={l.href} small onClick={() => open(l.href)}>{l.name}</Btn>)}</div>
+    </Panel>
+  );
+}
+
 export function ProjectView({ projectKey }: { projectKey: string }) {
   const t = useTone();
   const { report, error } = useHq();
@@ -152,6 +218,7 @@ export function ProjectView({ projectKey }: { projectKey: string }) {
         </Panel>
 
         <div className="grid gap-5">
+          <BooksPanel p={p} />
           <Panel title="Is it working">
             {p.health.length ? (
               <ul>

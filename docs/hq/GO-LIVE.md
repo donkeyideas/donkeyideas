@@ -117,6 +117,8 @@ never ran.
 - `apps/dashboard/src/lib/hq/`: watchdog, flags, brain (Claude), run, Ask, email, state, sample data
 - `apps/dashboard/src/lib/hq/sources/`: HQ's own copy of the product readers, with a read-only Postgres backend, new readers for Bet Tape, Marble Racing and the Unity games, ArguFight health from its own cron log, probes, invariants and analyst report. `lib/portfolio/` (the June agent) is untouched
 - `apps/dashboard/src/components/hq/` and `app/app/today`, `app/app/hq/*`: the screens, the HQ sidebar, Ctrl K switcher (HQ mode only)
-- Classic dashboard: two small additions only, the Classic / HQ switch in the top bar and the layout choosing the HQ sidebar on HQ pages. Sidebar, login, home redirect and every page are as before
+- Classic dashboard: two small additions only, the Classic / HQ switch in the top bar and the layout choosing the sidebar by mode. Sidebar, login, home redirect and every page are as before
+- HQ mode: every dashboard page opens inside the HQ sidebar, grouped as Today, Money, Projects, Company, Growth, Website & content, Tools. Money (`/app/hq/money`) shows the classic dashboard's numbers from the same endpoint, plus a by-company table, P&L, balance sheet and health with runway from the last three months. Today has a money strip; each project page shows its company's books and opens its company pages
+- Database settings: HQ also reads the names already in the dashboard env (`ARGUFIGHT_DB_URL`, `GOVIRALL_`, `BASKETBALL_`, `CONSTRUCTION_`, `GAME_DATABASE_URL`); `docs/hq/connect-local.ps1` copies Bet Tape's settings on this PC
 - `vercel.json`: HQ crons added; the June Portfolio Agent cron is kept as it was
 - Removed `Import.env.txt` and `Import1.env.txt`; scrubbed leaked passwords from 5 docs and scripts
