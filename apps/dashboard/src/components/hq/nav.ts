@@ -28,18 +28,6 @@ export const MONEY: NavSection = {
 
 export const LOWER_SECTIONS: NavSection[] = [
   {
-    id: 'growth',
-    title: 'Growth',
-    defaultOpen: false,
-    links: [
-      { name: 'Analytics', href: '/app/consolidated-analytics' },
-      { name: 'Analytics & Reports', href: '/app/analytics' },
-      { name: 'App Stores', href: '/app/app-stores' },
-      { name: 'SEO & GEO Analytics', href: '/app/seo-geo' },
-      { name: 'User Management', href: '/app/users' },
-    ],
-  },
-  {
     id: 'content',
     title: 'Website & content',
     defaultOpen: false,
@@ -122,6 +110,25 @@ export function companyTabFor(pathname: string) {
 }
 export const isCompanyPath = (pathname: string) => companyTabFor(pathname) !== null;
 
+/** The one Growth page: visitors, users, downloads and search for every project. */
+export const GROWTH_HOME = '/app/hq/growth';
+export const GROWTH_TABS: { name: string; href: string; group: number; page: string; note?: string }[] = [
+  { name: 'Overview', href: GROWTH_HOME, group: 0, page: 'Growth overview' },
+  { name: 'Web traffic', href: '/app/consolidated-analytics', group: 1, page: 'Web traffic' },
+  { name: 'Users', href: '/app/hq/growth/users', group: 1, page: 'Users' },
+  { name: 'App Stores', href: '/app/app-stores', group: 1, page: 'App Stores, all apps' },
+  { name: 'Search', href: '/app/seo-geo', group: 2, page: 'Search, SEO and GEO', note: 'Search covers donkeyideas.com only. The other sites are not in Search Console yet.' },
+];
+export const growthTabFor = (pathname: string) => GROWTH_TABS.find((t) => pathname === t.href) || null;
+export const isGrowthPath = (pathname: string) => growthTabFor(pathname) !== null;
+
+/** Old pages that HQ replaced. Classic keeps them. */
+export const HQ_REDIRECTS: Record<string, string> = {
+  '/app/analytics': GROWTH_HOME, // Analytics & Reports: its totals live in Money
+  '/app/users': '/app/hq/growth/users', // User Management: now the Users tab
+  '/app/play-store': '/app/app-stores-detail', // old Play Store page: now the company App Stores tab
+};
+
 /** Every page, for Ctrl K. */
 export function allPages(): { name: string; href: string; group: string }[] {
   return [
@@ -129,6 +136,8 @@ export function allPages(): { name: string; href: string; group: string }[] {
     ...TODAY_LINKS.map((l) => ({ ...l, group: 'Today' })),
     ...MONEY.links.map((l) => ({ ...l, name: l.name === 'Overview' ? 'Money overview' : l.name, group: 'Money' })),
     ...LOWER_SECTIONS.flatMap((s) => s.links.map((l) => ({ ...l, group: s.title }))),
+    { name: 'Growth', href: GROWTH_HOME, group: 'Growth' },
+    ...GROWTH_TABS.filter((t) => t.href !== GROWTH_HOME).map((t) => ({ name: t.page, href: t.href, group: 'Growth' })),
     { name: 'Companies', href: COMPANY_HOME, group: 'Companies' },
     ...COMPANY_TABS.filter((t) => t.href !== COMPANY_HOME).map((t) => ({ name: t.page, href: t.href, group: 'Companies' })),
   ];

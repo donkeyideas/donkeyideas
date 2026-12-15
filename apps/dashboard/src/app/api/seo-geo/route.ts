@@ -57,16 +57,20 @@ export async function GET(request: NextRequest) {
     const seoAuditResult = results[2].status === 'fulfilled' ? results[2].value : null;
     const geoAuditResult = results[3].status === 'fulfilled' ? results[3].value : null;
 
+    // The daily snapshot keeps 30-day search numbers only, so the history line
+    // never mixes 7, 30 and 90 day totals.
+    const gsc30 = dateRange === '30d' ? gscResult : null;
+
     // Save snapshot if we fetched fresh data
     if (!snapshot && (webVitalsResult || seoAuditResult || geoAuditResult)) {
       try {
         snapshot = await prisma.seoGeoSnapshot.upsert({
           where: { date: today },
           update: {
-            totalClicks: gscResult?.overview.totalClicks,
-            totalImpressions: gscResult?.overview.totalImpressions,
-            avgCtr: gscResult?.overview.avgCtr,
-            avgPosition: gscResult?.overview.avgPosition,
+            totalClicks: gsc30?.overview.totalClicks,
+            totalImpressions: gsc30?.overview.totalImpressions,
+            avgCtr: gsc30?.overview.avgCtr,
+            avgPosition: gsc30?.overview.avgPosition,
             lcp: webVitalsResult?.mobile.coreWebVitals.lcp,
             fid: webVitalsResult?.mobile.coreWebVitals.fid,
             cls: webVitalsResult?.mobile.coreWebVitals.cls,
@@ -88,10 +92,10 @@ export async function GET(request: NextRequest) {
           },
           create: {
             date: today,
-            totalClicks: gscResult?.overview.totalClicks,
-            totalImpressions: gscResult?.overview.totalImpressions,
-            avgCtr: gscResult?.overview.avgCtr,
-            avgPosition: gscResult?.overview.avgPosition,
+            totalClicks: gsc30?.overview.totalClicks,
+            totalImpressions: gsc30?.overview.totalImpressions,
+            avgCtr: gsc30?.overview.avgCtr,
+            avgPosition: gsc30?.overview.avgPosition,
             lcp: webVitalsResult?.mobile.coreWebVitals.lcp,
             fid: webVitalsResult?.mobile.coreWebVitals.fid,
             cls: webVitalsResult?.mobile.coreWebVitals.cls,
@@ -115,6 +119,16 @@ export async function GET(request: NextRequest) {
       } catch (e) {
         console.error('Failed to save snapshot:', e);
       }
+    }
+
+    // A snapshot made earlier today from another range: add the 30-day search numbers now.
+    else if (snapshot && gsc30 && (snapshot as any).totalClicks == null) {
+      try {
+        snapshot = await prisma.seoGeoSnapshot.update({
+          where: { date: today },
+          data: { totalClicks: gsc30.overview.totalClicks, totalImpressions: gsc30.overview.totalImpressions, avgCtr: gsc30.overview.avgCtr, avgPosition: gsc30.overview.avgPosition },
+        });
+      } catch { /* keep going without it */ }
     }
 
     // Save keywords to tracking table

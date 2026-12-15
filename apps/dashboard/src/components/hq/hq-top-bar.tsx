@@ -4,7 +4,7 @@
 // Light / Dark switch on the right. Shown only in HQ mode.
 import { usePathname } from 'next/navigation';
 import { HqModeSwitch, Segmented, setHqTheme, useHqTheme, type HqTheme } from './mode-switch';
-import { allPages, isCompanyPath } from './nav';
+import { allPages, isCompanyPath, isGrowthPath } from './nav';
 import { useAppStore } from '@/lib/store';
 import { useHq } from './use-hq';
 
@@ -16,7 +16,7 @@ export function HqTopBar({ onMenuToggle }: { onMenuToggle?: () => void }) {
   const { report } = useHq();
   const project = pathname.startsWith('/app/hq/p/') ? report?.projects.find((p) => p.key === pathname.split('/').pop())?.name : null;
   const { currentCompany } = useAppStore();
-  const title = project || (isCompanyPath(pathname) ? currentCompany?.name || 'Companies' : PAGES.find((p) => p.href === pathname)?.name) || (pathname === '/app/hq/engine' ? 'Engine room' : '');
+  const title = project || (isCompanyPath(pathname) ? currentCompany?.name || 'Companies' : isGrowthPath(pathname) ? 'Growth' : PAGES.find((p) => p.href === pathname)?.name) || (pathname === '/app/hq/engine' ? 'Engine room' : '');
 
   return (
     <header className="sticky top-0 z-30 flex items-center justify-between gap-3 px-3 sm:px-5 lg:px-8 py-3 border-b border-[var(--hq-line)] bg-[color-mix(in_srgb,var(--hq-bg-solid)_82%,transparent)] backdrop-blur-md">

@@ -11,7 +11,7 @@ import { useCompanies } from '@/lib/hooks/use-companies';
 import { useHq } from './use-hq';
 import { Mark } from './ui';
 import { openSwitcher } from './project-switcher';
-import { BOARD_LINK, TODAY_LINKS, MONEY, LOWER_SECTIONS, COMPANY_HOME, isCompanyPath, type NavLink } from './nav';
+import { BOARD_LINK, TODAY_LINKS, MONEY, LOWER_SECTIONS, COMPANY_HOME, isCompanyPath, GROWTH_HOME, isGrowthPath, type NavLink } from './nav';
 
 const GROUPS = [
   { id: 'live', label: 'Live' },
@@ -131,6 +131,9 @@ export function HqSidebar({ isOpen = false, onClose }: { isOpen?: boolean; onClo
           <Link href={COMPANY_HOME} onClick={onClose} aria-current={isCompanyPath(pathname) ? 'page' : undefined} className={`${item(isCompanyPath(pathname))} justify-between`}>
             <span>Companies</span>
             {companies.length > 0 && <span className="text-[12px] tabular-nums text-[var(--hq-muted)] font-normal">{companies.length}</span>}
+          </Link>
+          <Link href={GROWTH_HOME} onClick={onClose} aria-current={isGrowthPath(pathname) ? 'page' : undefined} className={item(isGrowthPath(pathname))}>
+            Growth
           </Link>
         </nav>
 

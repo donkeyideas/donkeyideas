@@ -5,13 +5,14 @@ import { Sidebar } from '@/components/dashboard/sidebar';
 import { TopBar } from '@/components/dashboard/top-bar';
 import { AIAssistant } from '@/components/ai/ai-assistant';
 import { ThemeProvider, useTheme } from '@/contexts/theme-context';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { HqSidebar } from '@/components/hq/hq-sidebar';
 import { HqTopBar } from '@/components/hq/hq-top-bar';
 import { ProjectSwitcher } from '@/components/hq/project-switcher';
 import { useViewMode, useHqTheme, isHqPath } from '@/components/hq/mode-switch';
 import { CompanyFrame } from '@/components/hq/company-frame';
-import { isCompanyPath } from '@/components/hq/nav';
+import { GrowthFrame } from '@/components/hq/growth-frame';
+import { isCompanyPath, isGrowthPath, HQ_REDIRECTS } from '@/components/hq/nav';
 import { hqSans, hqSerif } from '@/components/hq/fonts';
 import '@/components/hq/hq-skin.css';
 
@@ -31,6 +32,12 @@ function AppLayoutContent({
   const hqNative = isHqPath(pathname);
   // HQ shows every company page under one header with a tab row.
   const companyPage = hqMode && isCompanyPath(pathname);
+  const growthPage = hqMode && isGrowthPath(pathname);
+  // Pages HQ replaced send you to their new home. Classic keeps them.
+  const router = useRouter();
+  useEffect(() => {
+    if (hqMode && HQ_REDIRECTS[pathname]) router.replace(HQ_REDIRECTS[pathname]);
+  }, [hqMode, pathname, router]);
 
   // Close sidebar on resize to desktop
   useEffect(() => {
@@ -61,7 +68,7 @@ function AppLayoutContent({
       )}
       <div className={`flex-1 min-w-0 ${hqMode ? 'lg:ml-64' : 'lg:ml-60'}`}>
         {hqMode ? <HqTopBar onMenuToggle={() => setIsSidebarOpen(true)} /> : <TopBar onMenuToggle={() => setIsSidebarOpen(true)} />}
-        <main className={hqMode ? `hq-page ${hqNative ? '' : 'hq-classic'} px-3 sm:px-5 lg:px-8 py-4 lg:py-6` : 'p-3 sm:p-4 lg:p-6'}>{companyPage ? <CompanyFrame>{children}</CompanyFrame> : children}</main>
+        <main className={hqMode ? `hq-page ${hqNative ? '' : 'hq-classic'} px-3 sm:px-5 lg:px-8 py-4 lg:py-6` : 'p-3 sm:p-4 lg:p-6'}>{companyPage ? <CompanyFrame>{children}</CompanyFrame> : growthPage ? <GrowthFrame>{children}</GrowthFrame> : children}</main>
         {hqMode && <ProjectSwitcher />}
       </div>
 

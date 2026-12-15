@@ -806,7 +806,7 @@ export default function BusinessProfilePage() {
               </svg>
               <span className="text-sm text-green-400">
                 Package name configured. View vitals on the{' '}
-                <a href="/app/play-store" className="underline hover:text-green-300">
+                <a href="/app/app-stores-detail" className="underline hover:text-green-300">
                   Play Store page
                 </a>
               </span>
