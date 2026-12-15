@@ -26,6 +26,95 @@ interface TransactionRow {
   targetCompanyId?: string;
 }
 
+// ---------------------------------------------------------------------------
+// Make real-world spreadsheets import cleanly.
+// - Headers: Excel number formats can pad a header (" Amount "), and people type
+//   "amount" or "Affects PL". Match headers ignoring case, spaces and symbols.
+// - Amounts: accept "$1,234.56" and "(45.00)" as well as plain numbers.
+// - True/false: accept TRUE/FALSE, yes/no, 1/0 written as text, not just booleans.
+// - Categories: lower-case them and fix near-miss spellings of the categories the
+//   books know (so "infrastructur" lands in COGS like "infrastructure" does).
+// ---------------------------------------------------------------------------
+const HEADER_ALIASES: Record<string, string> = {
+  date: 'Date', postingdate: 'Date', transactiondate: 'Date',
+  type: 'Type',
+  category: 'Category',
+  amount: 'Amount',
+  description: 'Description', memo: 'Description',
+  affectspl: 'AffectsPL',
+  affectsbalance: 'AffectsBalance', affectsbalancesheet: 'AffectsBalance',
+  affectscashflow: 'AffectsCashFlow',
+};
+const headerKey = (k: string) => String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function normalizeRows(rows: any[]): any[] {
+  return rows.map((row) => {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(row)) {
+      const name = HEADER_ALIASES[headerKey(k)] || String(k).trim();
+      if (out[name] === undefined || out[name] === '') out[name] = typeof v === 'string' ? v.trim() : v;
+    }
+    return out;
+  });
+}
+
+function parseAmount(v: unknown): number {
+  if (typeof v === 'number') return v;
+  if (typeof v !== 'string') return NaN;
+  const t = v.trim();
+  const negative = /^\(.*\)$/.test(t) || t.startsWith('-');
+  const n = parseFloat(t.replace(/[()$,\s-]/g, ''));
+  return Number.isNaN(n) ? NaN : negative ? -n : n;
+}
+
+function parseBool(v: unknown, fallback: boolean): boolean {
+  if (v === undefined || v === null || v === '') return fallback;
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v !== 0;
+  const t = String(v).trim().toLowerCase();
+  if (['true', 'yes', 'y', '1', 'x'].includes(t)) return true;
+  if (['false', 'no', 'n', '0'].includes(t)) return false;
+  return fallback;
+}
+
+const KNOWN_CATEGORIES = [
+  'product_sales', 'service_revenue', 'other_revenue',
+  'direct_costs', 'infrastructure', 'sales_marketing', 'rd', 'admin', 'legal', 'travel', 'utilities',
+  'cash', 'accounts_receivable', 'equipment', 'inventory', 'fixed_assets',
+  'accounts_payable', 'short_term_debt', 'long_term_debt',
+  'capital_contribution', 'retained_earnings',
+];
+
+function editDistance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return d[a.length][b.length];
+}
+
+/** The category to save, and the original spelling when it was corrected. */
+function fixCategory(raw: unknown): { category: string; from?: string } {
+  const original = String(raw ?? '').trim();
+  const c = original.toLowerCase().replace(/[\s-]+/g, '_');
+  if (KNOWN_CATEGORIES.includes(c) || c.length < 5) return { category: c, from: c !== original.toLowerCase() ? original : undefined };
+  const near = KNOWN_CATEGORIES.filter((k) => k.length >= 5 && editDistance(c, k) <= 2);
+  return near.length === 1 ? { category: near[0], from: original } : { category: c };
+}
+
+/** "infrastructur → infrastructure (29 rows)" for the preview. */
+function categoryNotes(rows: any[]): string[] {
+  const fixes = new Map<string, number>();
+  for (const row of rows) {
+    const f = fixCategory(row.Category);
+    if (f.from && f.from.toLowerCase() !== f.category) fixes.set(`${f.from} → ${f.category}`, (fixes.get(`${f.from} → ${f.category}`) || 0) + 1);
+  }
+  return Array.from(fixes, ([k, n]) => `Category ${k} (${n} row${n === 1 ? '' : 's'})`);
+}
+
 export function ExcelUploadModal({ isOpen, onClose, onSuccess, companyId }: ExcelUploadModalProps) {
   const { companies } = useAppStore();
   const [file, setFile] = useState<File | null>(null);
@@ -33,6 +122,7 @@ export function ExcelUploadModal({ isOpen, onClose, onSuccess, companyId }: Exce
   const [uploadProgress, setUploadProgress] = useState(0);
   const [preview, setPreview] = useState<TransactionRow[]>([]);
   const [error, setError] = useState<string>('');
+  const [notes, setNotes] = useState<string[]>([]);
   const [showCompanyIds, setShowCompanyIds] = useState(false);
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -42,12 +132,14 @@ export function ExcelUploadModal({ isOpen, onClose, onSuccess, companyId }: Exce
     setFile(selectedFile);
     setError('');
     setPreview([]);
+    setNotes([]);
 
     try {
       const data = await selectedFile.arrayBuffer();
       const workbook = XLSX.read(data);
       const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-      const jsonData = XLSX.utils.sheet_to_json(worksheet) as any[];
+      const jsonData = normalizeRows(XLSX.utils.sheet_to_json(worksheet) as any[]);
+      setNotes(categoryNotes(jsonData));
 
       // Validate and transform data
       const transformedData: TransactionRow[] = [];
@@ -132,7 +224,7 @@ export function ExcelUploadModal({ isOpen, onClose, onSuccess, companyId }: Exce
         if (!row.Date) errors.push(`Row ${rowNum}: Date is required`);
         if (!row.Type) errors.push(`Row ${rowNum}: Type is required`);
         if (!row.Category) errors.push(`Row ${rowNum}: Category is required`);
-        if (!row.Amount && row.Amount !== 0) errors.push(`Row ${rowNum}: Amount is required`);
+        if (row.Amount === undefined || row.Amount === null || row.Amount === '') errors.push(`Row ${rowNum}: Amount is required`);
 
         // Type validation with normalization
         const validTypes = ['revenue', 'expense', 'asset', 'liability', 'equity', 'intercompany_transfer'];
@@ -150,8 +242,8 @@ export function ExcelUploadModal({ isOpen, onClose, onSuccess, companyId }: Exce
         }
 
         // Amount validation
-          const amount = parseFloat(row.Amount);
-        if (isNaN(amount)) {
+          const amount = parseAmount(row.Amount);
+        if (row.Amount !== undefined && row.Amount !== null && row.Amount !== '' && isNaN(amount)) {
           errors.push(`Row ${rowNum}: Amount must be a valid number`);
         }
 
@@ -176,12 +268,12 @@ export function ExcelUploadModal({ isOpen, onClose, onSuccess, companyId }: Exce
           transformedData.push({
             date: date!.toISOString().split('T')[0],
             type: normalizedType,
-            category: row.Category,
+            category: fixCategory(row.Category).category,
             amount: isIntercompany ? amount : Math.abs(amount),
             description: row.Description || '',
-            affectsPL: row.AffectsPL !== undefined ? Boolean(row.AffectsPL) : !isIntercompany, // Default false for intercompany
-            affectsBalance: row.AffectsBalance !== undefined ? Boolean(row.AffectsBalance) : true,
-            affectsCashFlow: row.AffectsCashFlow !== undefined ? Boolean(row.AffectsCashFlow) : true,
+            affectsPL: parseBool(row.AffectsPL, !isIntercompany), // Default false for intercompany
+            affectsBalance: parseBool(row.AffectsBalance, true),
+            affectsCashFlow: parseBool(row.AffectsCashFlow, true),
             isIntercompany,
             targetCompanyId: targetCompanyId,
           });
@@ -282,7 +374,7 @@ export function ExcelUploadModal({ isOpen, onClose, onSuccess, companyId }: Exce
       const data = await file.arrayBuffer();
       const workbook = XLSX.read(data);
       const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-      const jsonData = XLSX.utils.sheet_to_json(worksheet) as any[];
+      const jsonData = normalizeRows(XLSX.utils.sheet_to_json(worksheet) as any[]);
 
       // Transform all data
       const transactions: any[] = [];
@@ -300,12 +392,12 @@ export function ExcelUploadModal({ isOpen, onClose, onSuccess, companyId }: Exce
         transactions.push({
           date: date.toISOString().split('T')[0],
           type: normalizedType,
-          category: row.Category,
-          amount: isIntercompany ? parseFloat(row.Amount) : Math.abs(parseFloat(row.Amount)),
+          category: fixCategory(row.Category).category,
+          amount: isIntercompany ? parseAmount(row.Amount) : Math.abs(parseAmount(row.Amount)),
           description: row.Description || '',
-          affectsPL: row.AffectsPL !== undefined ? Boolean(row.AffectsPL) : !isIntercompany,
-          affectsBalance: row.AffectsBalance !== undefined ? Boolean(row.AffectsBalance) : true,
-          affectsCashFlow: row.AffectsCashFlow !== undefined ? Boolean(row.AffectsCashFlow) : true,
+          affectsPL: parseBool(row.AffectsPL, !isIntercompany),
+          affectsBalance: parseBool(row.AffectsBalance, true),
+          affectsCashFlow: parseBool(row.AffectsCashFlow, true),
           isIntercompany,
           targetCompanyId: targetCompanyId,
         });
@@ -513,6 +605,13 @@ export function ExcelUploadModal({ isOpen, onClose, onSuccess, companyId }: Exce
               <div className="p-4 bg-red-500/20 border border-red-500/30 rounded-md">
                 <h4 className="font-semibold text-red-400 mb-2">Validation Errors:</h4>
                 <pre className="text-sm text-red-300 whitespace-pre-wrap">{error}</pre>
+              </div>
+            )}
+
+            {notes.length > 0 && !error && (
+              <div className="p-4 bg-blue-500/10 border border-blue-500/30 rounded-md">
+                <h4 className="font-semibold text-blue-300 mb-2">Corrected on import:</h4>
+                <ul className="text-sm text-blue-200 list-disc pl-5">{notes.map((n) => <li key={n}>{n}</li>)}</ul>
               </div>
             )}
 
