@@ -24,6 +24,14 @@ export interface HqItem {
   reopened?: boolean; // marked done before and it is still happening
 }
 
+/** One extra number for a project page, already formatted. */
+export interface HqKpi {
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: 'up' | 'down' | 'warn';
+}
+
 export interface HqProject {
   key: string;
   name: string;
@@ -50,6 +58,7 @@ export interface HqProject {
   lastCommit: string | null; // ISO
   health: HealthCheck[];
   facts: [string, string][];
+  more?: HqKpi[]; // numbers the readers measured that the tiles above don't show
   admin: { label: string; url: string }[];
   site: string | null;
   repo: string | null;

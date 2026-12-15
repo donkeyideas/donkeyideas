@@ -3,17 +3,26 @@
 import Link from 'next/link';
 import { useHq } from './use-hq';
 import { ItemCard, RunStrip } from './today-view';
-import { useTone, Mark, SampleBanner, nyDay, nyTime } from './ui';
+import { useTone, Mark, SampleBanner, Delta, fmt, usd, nyDay, nyTime } from './ui';
+import { TileCard, portfolioTiles, type Tile } from './fill';
 
 export function BriefingView() {
   const t = useTone();
   const { report, error, credit } = useHq();
   if (!report) return <p className={`p-6 ${error ? t.down : t.muted}`}>{error || 'Loading HQ…'}</p>;
+  const tot = report.totals;
+  const railTiles: Tile[] = [
+    { label: 'New users, 7 days', value: fmt(tot.new7), sub: tot.prev7 ? <><Delta v={((tot.new7 - tot.prev7) / tot.prev7) * 100} /> on last week</> : undefined },
+    { label: 'Active yesterday', value: fmt(tot.active) },
+    { label: 'Revenue, 30 days', value: usd(tot.revenue30d) },
+    { label: 'Sites answering', value: `${tot.sitesUp} of ${tot.sitesChecked}`, tone: tot.sitesUp < tot.sitesChecked ? 'down' : undefined },
+    ...portfolioTiles(report).filter((k) => /New users, 30|Paying/.test(k.label)).map((k) => ({ ...k, sub: undefined })),
+  ];
   const sec = (tone: 'broken' | 'warning' | 'good', title: string, sub: string) => {
     const list = report.items.filter((i) => i.tone === tone);
     if (!list.length) return null;
     return (
-      <section className="mb-8">
+      <section id={tone} className="mb-8 scroll-mt-20">
         <div className="flex items-baseline gap-3 mb-3">
           <h2 className={`font-serif italic text-[28px] leading-tight ${t.text}`}>{title}</h2>
           <span className={`text-[13.5px] ${t.muted}`}>{list.length} {sub}</span>
@@ -66,7 +75,22 @@ export function BriefingView() {
             </ul>
           </section>
         </div>
-        <aside className="grid gap-4">
+        <aside className="grid gap-4 lg:sticky lg:top-20">
+          <nav aria-label="In this briefing" className={`border rounded-2xl p-4 ${t.card}`}>
+            <h2 className={`text-[14.5px] font-semibold mb-2 ${t.text}`}>In this briefing</h2>
+            <ul className="text-[13.5px]">
+              {([['broken', 'Broken'], ['warning', 'Warnings'], ['good', 'Good']] as const).map(([k, name]) => {
+                const n = report.items.filter((i) => i.tone === k).length;
+                return (
+                  <li key={k} className={`flex items-center justify-between py-1.5 border-b last:border-0 ${t.line}`}>
+                    <span className="inline-flex items-center gap-2"><Mark kind={k} />{n ? <a href={`#${k}`} className={`underline underline-offset-4 decoration-current/30 ${t.text}`}>{name}</a> : <span className={t.muted}>{name}</span>}</span>
+                    <span className={`font-semibold tabular-nums ${k === 'broken' && n ? t.down : k === 'warning' && n ? t.warn : k === 'good' && n ? t.up : t.muted}`}>{n}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+          <TileCard title="The portfolio this week" tiles={railTiles} />
           <div className={`border rounded-2xl p-4 ${t.card}`}>
             <h2 className={`text-[14.5px] font-semibold mb-2 ${t.text}`}>How this was written</h2>
             <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-[13.5px]">

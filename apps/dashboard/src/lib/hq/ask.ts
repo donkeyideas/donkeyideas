@@ -51,7 +51,7 @@ function compactReport(r: HqReport | null) {
     projects: r.projects.map((p) => ({
       key: p.key, name: p.name, stage: p.stage, data: p.data, unit: p.unit, new7: p.new7, prev7: p.prev7,
       active: p.active, mau: p.mau, paying: p.paying, revenue30d: p.revenue30d,
-      retention: p.retention, commits14d: p.commits14d, health: p.health.map((h) => `${h.label} ${h.state}: ${h.detail}`), facts: p.facts, last30: p.series,
+      retention: p.retention, commits14d: p.commits14d, health: p.health.map((h) => `${h.label} ${h.state}: ${h.detail}`), facts: p.facts, more: (p.more || []).map((k) => `${k.label}: ${k.value}`), last30: p.series,
     })),
   };
 }

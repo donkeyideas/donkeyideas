@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useHq, itemHidden } from './use-hq';
+import { TileCard, portfolioTiles, SLOT_SPAN } from './fill';
 import { useTone, Mark, StatusLabel, Sparkline, Panel, Btn, Facts, SampleBanner, Delta, fmt, usd, ago, nyTime, nyDay, projectName, STATUS } from './ui';
 import type { HqItem, HqProject, HqReport } from '@/lib/hq/types';
 import { useMoney, monthKey, monthLabel } from './use-money';
@@ -30,13 +31,13 @@ export function RunStrip() {
   );
 }
 
-export function ItemCard({ it, report, compact = false }: { it: HqItem; report: HqReport; compact?: boolean }) {
+export function ItemCard({ it, report, compact = false, className = '' }: { it: HqItem; report: HqReport; compact?: boolean; className?: string }) {
   const t = useTone();
   const { states, act } = useHq();
   const hidden = itemHidden(states, it.id);
   const tone = it.tone === 'broken' ? 'Broken' : it.tone === 'warning' ? 'Warning' : 'Good';
   return (
-    <li className={`border rounded-2xl p-5 flex flex-col ${t.card} ${hidden ? 'opacity-60' : ''}`}>
+    <li className={`border rounded-2xl p-5 flex flex-col ${t.card} ${hidden ? 'opacity-60' : ''} ${className}`}>
       <div className={`flex items-center gap-2.5 text-[13px] ${t.muted}`}>
         {it.rank && !compact && <span className={`font-serif italic text-[32px] leading-none ${t.text}`}>{it.rank}</span>}
         <Mark kind={it.tone} />
@@ -204,6 +205,13 @@ export function TodayView() {
   const net = report.totals.revenue30d;
   const top = report.projects.filter((p) => (p.active || 0) > 0).sort((a, b) => (b.active || 0) - (a.active || 0)).slice(0, 2);
   const total30 = report.projects.reduce((acc, p) => (p.series ? acc.map((v, i) => v + (p.series![i] || 0)) : acc), new Array(30).fill(0) as number[]);
+  // Fill the empty slots of the ranked row, then the space beside the work chart.
+  const extra = portfolioTiles(report);
+  const slots = ranked.length % 3 ? 3 - (ranked.length % 3) : 0;
+  const want = slots === 1 ? 6 : 4;
+  const slotTiles = slots && extra.length >= 2 ? extra.splice(0, Math.min(want, extra.length - (extra.length % 2))) : [];
+  const hasWork = report.projects.some((p) => (p.commits14d || 0) > 0 || (p.active || 0) > 0);
+  const restTiles = hasWork ? extra.slice(0, extra.length - (extra.length % 2)) : [];
   return (
     <div className="max-w-[1260px]">
       <RunStrip />
@@ -220,7 +228,12 @@ export function TodayView() {
         </p>
       </section>
 
-      {ranked.length > 0 && <ol className="grid gap-4 lg:grid-cols-3">{ranked.map((it) => <ItemCard key={it.id} it={it} report={report} />)}</ol>}
+      {ranked.length > 0 && (
+        <ol className="grid gap-4 lg:grid-cols-3">
+          {ranked.map((it) => <ItemCard key={it.id} it={it} report={report} />)}
+          {slotTiles.length > 0 && <li className={`list-none flex ${SLOT_SPAN[slots]}`}><TileCard className="flex-1" title="Across the portfolio" sub="Numbers the strip below doesn't show." tiles={slotTiles} cols={slots * 2} /></li>}
+        </ol>
+      )}
 
       <section className={`grid grid-cols-2 lg:grid-cols-5 border rounded-2xl mt-5 ${t.card}`} aria-label="Portfolio numbers">
         <Kpi label="New users, 7 days" value={fmt(report.totals.new7)} sub={<><Delta v={report.totals.prev7 ? ((report.totals.new7 - report.totals.prev7) / report.totals.prev7) * 100 : null} /> on the week before</>}>
@@ -242,10 +255,17 @@ export function TodayView() {
         </Panel>
       </div>
 
-      <div className="grid gap-5 mt-5 lg:grid-cols-2 items-start">
-        <WorkVsUsers report={report} />
-        <Feed report={report} />
-      </div>
+      {(hasWork || report.feed.length > 0 || restTiles.length > 0) && (
+        <div className={`grid gap-5 mt-5 ${hasWork && (report.feed.length || restTiles.length) ? 'lg:grid-cols-2' : ''}`}>
+          {hasWork && <WorkVsUsers report={report} />}
+          {(report.feed.length > 0 || restTiles.length > 0) && (
+            <div className="flex flex-col gap-5">
+              <Feed report={report} />
+              {restTiles.length > 0 && <TileCard className="flex-1" title="Across the portfolio" sub="Numbers the strip above doesn't show." tiles={restTiles} />}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

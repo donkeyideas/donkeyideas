@@ -2,15 +2,88 @@
 // Everything here is deterministic. The model (brain.ts) may rewrite the
 // wording of an item and choose which three to rank first; it may not add
 // items, change numbers, or drop anything.
-import type { ProjectMetrics, HealthCheck } from '@/lib/hq/sources/types';
+import type { ProjectMetrics, HealthCheck, UniversalMetrics } from '@/lib/hq/sources/types';
 import { productByKey, siteFor, type ProductConfig } from '@/lib/hq/sources/config';
 import { credsEnvName } from '@/lib/hq/sources/readers';
 import type { Watch } from './watchdog';
-import type { HqItem, HqProject, ProjectGroup, ProjectStatus } from './types';
+import type { HqItem, HqKpi, HqProject, ProjectGroup, ProjectStatus } from './types';
 
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 const pctTxt = (v: number) => `${(v * 100).toFixed(v < 0.01 ? 1 : 0)}%`;
 const fmt = (n: number) => n.toLocaleString('en-US');
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const share = (v: number) => `${(v * 100).toFixed(Math.abs(v) < 0.1 && v !== 0 ? 1 : 0)}%`;
+const dollars = (v: number) => (Math.abs(v) >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : `$${v.toFixed(2)}`);
+
+const FIRST_STEP: Record<string, string> = {
+  first_debate: 'Started a first debate',
+  connect_platform_account: 'Connected a social account',
+  first_keyword_tracked: 'Tracked a first keyword',
+  first_project: 'Created a first project',
+  first_prediction: 'Made a first prediction',
+  first_post: 'Wrote a first post',
+};
+function firstStepLabel(step: string | null | undefined): string {
+  const last = (step || '').split(/→|->/).pop()?.trim() || '';
+  return FIRST_STEP[last] || (last ? `Reached ${last.replace(/_/g, ' ')}` : 'Reached the first key step');
+}
+
+/** Archetype numbers the readers measure, in the order they are worth showing. */
+const SIGNALS: [key: string, label: string, kind: 'count' | 'share' | 'money' | 'one' | 'days' | 'pctnum'][] = [
+  ['sessionsPerUser', 'Sessions per weekly user', 'one'],
+  ['trialToPaidRate', 'Trial to paid', 'share'],
+  ['netChurnRate', 'Cancelled, 28 days', 'share'],
+  ['referrals28d', 'Referrals, 28 days', 'count'],
+  ['inviteRate', 'Signups who invited someone', 'share'],
+  ['appStoreRating', 'Store rating', 'one'],
+  ['organicTraffic28d', 'Search visits, 28 days', 'count'],
+  ['avgKeywordRank', 'Average keyword rank', 'one'],
+  ['waitlistSize', 'Waitlist', 'count'],
+  ['waitlist', 'Waitlist', 'count'],
+  ['waitlistGrowthPct7d', 'Waitlist growth, 7 days', 'pctnum'],
+  ['landingConversionRate', 'Landing page conversion', 'share'],
+  ['pipelineValue', 'Pipeline', 'money'],
+  ['avgDealValue', 'Average deal', 'money'],
+  ['salesCycleDays', 'Sales cycle', 'days'],
+  ['demosBooked28d', 'Demos booked, 28 days', 'count'],
+  ['applicationsBooked28d', 'Applications, 28 days', 'count'],
+  ['activations28d', 'Activations, 28 days', 'count'],
+  ['designPartnerConversations', 'Design-partner talks', 'count'],
+  ['bookings28d', 'Bookings, 28 days', 'count'],
+  ['avgBookingValue', 'Average booking', 'money'],
+  ['repeatBookingRate', 'Repeat bookings', 'share'],
+  ['ticketsLogged7d', 'Tickets logged, 7 days', 'count'],
+];
+
+/** Numbers a reader measured that the project page's top tiles don't already show. */
+export function moreKpis(u: Partial<UniversalMetrics>, a: Record<string, unknown>, unit: string, retentionShown: 'd30' | 'proxy' | null): HqKpi[] {
+  const out: HqKpi[] = [];
+  const seen = new Set<string>();
+  const add = (k: HqKpi) => { if (!seen.has(k.label)) { seen.add(k.label); out.push(k); } };
+  if (isNum(u.criticalConversion)) add({ label: firstStepLabel(u.criticalStep), value: share(u.criticalConversion), sub: isNum(u.funnelSampleSize) ? `Of ${fmt(u.funnelSampleSize)} signups in 28 days` : 'Of signups in 28 days' });
+  if (isNum(u.signups28d)) add({ label: `${unit}, 28 days`, value: fmt(u.signups28d), sub: `About ${fmt(Math.round((u.signups28d / 28) * 10) / 10)} a day` });
+  if (isNum(u.wau)) add({ label: 'Active this week', value: fmt(u.wau), sub: isNum(u.mau) && u.mau > 0 ? `${share(u.wau / u.mau)} of the 28-day users` : undefined });
+  if (isNum(u.stickiness)) add({ label: 'Stickiness', value: share(u.stickiness), sub: 'Active yesterday against 28 days' });
+  if (isNum(u.retentionD1)) add({ label: 'Back the next day', value: share(u.retentionD1) });
+  if (isNum(u.retentionD7)) add({ label: 'Back after 7 days', value: share(u.retentionD7) });
+  if (retentionShown === 'd30' && isNum(u.retentionProxy)) add({ label: '28-day signups active this week', value: share(u.retentionProxy) });
+  if (isNum(u.mrr)) add({ label: 'Monthly recurring', value: dollars(u.mrr), sub: isNum(u.payingUsers) ? `${fmt(u.payingUsers)} paying` : undefined });
+  if (isNum(u.arpu)) add({ label: 'Revenue per active user', value: dollars(u.arpu), sub: '28 days' });
+  if (isNum(u.revenueTrendPct)) add({ label: 'Revenue trend', value: `${u.revenueTrendPct > 0 ? '+' : ''}${Math.round(u.revenueTrendPct)}%`, sub: 'Against the 28 days before', tone: u.revenueTrendPct < 0 ? 'down' : u.revenueTrendPct > 0 ? 'up' : undefined });
+  if (isNum(u.installs28d) && u.installs28d !== u.signups28d) add({ label: 'Installs, 28 days', value: fmt(u.installs28d) });
+  if (isNum(u.organicShare)) add({ label: 'Organic share', value: share(u.organicShare), sub: 'Of visits' });
+  if (isNum(u.paidShare)) add({ label: 'Paid share', value: share(u.paidShare), sub: 'Of visits' });
+  if (isNum(u.funnelErrorRate)) add({ label: 'Errors in the signup flow', value: share(u.funnelErrorRate), tone: u.funnelErrorRate > 0.05 ? 'down' : undefined });
+  for (const [key, label, kind] of SIGNALS) {
+    const v = a[key];
+    if (!isNum(v)) continue;
+    const value = kind === 'count' ? fmt(Math.round(v)) : kind === 'share' ? share(v) : kind === 'money' ? dollars(v) : kind === 'days' ? `${Math.round(v)} days` : kind === 'pctnum' ? `${v > 0 ? '+' : ''}${Math.round(v)}%` : v.toFixed(1);
+    add({ label, value });
+  }
+  if (typeof a.targetLaunchDate === 'string' && a.targetLaunchDate) add({ label: 'Target launch', value: a.targetLaunchDate.slice(0, 10) });
+  return out;
+}
 
 /** Week-over-week change, only when there is enough to mean something. */
 export function weekDelta(series: number[] | null): { new7: number | null; prev7: number | null; delta: number | null } {
@@ -180,6 +253,7 @@ export function build(metrics: ProjectMetrics[], watch: Map<string, Watch>): Bui
       lastCommit: w?.lastCommit ?? null,
       health,
       facts: x.facts || [],
+      more: moreKpis(u, m.archetypeSignals || {}, x.daily?.label || cfg.unit || 'Signups', u.retentionD30 != null ? 'd30' : u.retentionProxy != null ? 'proxy' : null),
       admin: cfg.admin || [],
       site: siteFor(cfg),
       repo: cfg.repo || null,

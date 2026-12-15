@@ -13,8 +13,10 @@ import { NotificationModal } from '@/components/ui/notification-modal';
 import { CreateCompanyModal } from '@/components/companies/create-company-modal';
 import { useTone, Panel, Btn, usd } from './ui';
 import { useMoney, useBurn, monthKey, monthLabel, type Money, type MoneyCompany } from './use-money';
+import { TileGrid, type Tile } from './fill';
 
 const pct1 = (v: number) => `${v.toFixed(1)}%`;
+const state = (v: 'ok' | 'warn' | 'bad' | 'none'): Tile['tone'] => (v === 'bad' ? 'down' : v === 'warn' ? 'warn' : v === 'ok' ? 'up' : undefined);
 
 function Tile({ label, value, sub, tone }: { label: string; value: string; sub?: React.ReactNode; tone?: 'up' | 'down' }) {
   const t = useTone();
@@ -33,20 +35,6 @@ function Line({ label, value, strong, indent, tone }: { label: string; value: nu
     <div className={`flex justify-between gap-4 py-2 border-b last:border-0 text-[14px] ${t.line} ${strong ? 'font-semibold' : ''}`}>
       <span className={`${indent ? 'pl-4' : ''} ${strong ? t.text : t.muted}`}>{label}</span>
       <span className={`tabular-nums ${tone === 'down' ? t.down : tone === 'up' ? t.up : t.text}`}>{usd(value)}</span>
-    </div>
-  );
-}
-
-function Ratio({ label, value, note, state }: { label: string; value: string; note: string; state: 'ok' | 'warn' | 'bad' | 'none' }) {
-  const t = useTone();
-  const color = state === 'bad' ? t.down : state === 'ok' ? t.up : state === 'warn' ? t.warn : t.text;
-  return (
-    <div className={`py-2.5 border-b last:border-0 ${t.line}`}>
-      <div className="flex justify-between gap-4 text-[14px]">
-        <span className={t.muted}>{label}</span>
-        <span className={`font-semibold tabular-nums ${color}`}>{value}</span>
-      </div>
-      <p className={`text-[12.5px] mt-0.5 ${t.faint}`}>{note}</p>
     </div>
   );
 }
@@ -181,8 +169,18 @@ export function MoneyView() {
           </Panel>
         </div>
 
-        <div className="grid gap-5 mt-5 lg:grid-cols-3 items-start">
-          <Panel title="Profit and loss" sub={periodName}>
+        <TileGrid className="mt-5" cols={5} label="Health" tiles={[
+          { label: 'Cash runway', value: runway != null ? `${runway.toFixed(runway < 10 ? 1 : 0)} months` : burn.loading ? '…' : burn.burn != null ? 'Not burning' : '–',
+            sub: burn.burn == null ? 'Needs the last three months of books.' : burn.burn > 0 ? `Cash today over the average net burn of ${usd(burn.burn)} a month (${lastMonths}).` : `Revenue covered expenses on average, ${lastMonths}.`,
+            tone: state(runway == null ? (burn.burn != null && burn.burn <= 0 ? 'ok' : 'none') : runway < 6 ? 'bad' : runway < 12 ? 'warn' : 'ok') },
+          { label: 'Gross margin', value: grossM != null ? pct1(grossM) : '–', sub: 'Revenue left after the direct cost of delivering it.', tone: state(grossM == null ? 'none' : grossM < 40 ? 'warn' : 'ok') },
+          { label: 'Operating margin', value: opM != null ? pct1(opM) : '–', sub: 'What is left after running costs too.', tone: state(opM == null ? 'none' : opM < 0 ? 'bad' : opM < 10 ? 'warn' : 'ok') },
+          { label: 'Assets to liabilities', value: al != null ? `${al.toFixed(2)}x` : '–', sub: 'Above 1.5x is comfortable. The classic dashboard calls this the current ratio.', tone: state(al == null ? 'none' : al < 1 ? 'bad' : al < 1.5 ? 'warn' : 'ok') },
+          { label: 'Equity share of assets', value: eq != null ? pct1(eq) : '–', sub: 'How much of what the companies own is not owed to anyone.', tone: state(eq == null ? 'none' : eq < 10 ? 'warn' : 'ok') },
+        ]} />
+
+        <div className="grid gap-5 mt-5 lg:grid-cols-2">
+          <Panel title="Profit and loss" sub={periodName} className="h-full">
             <Line label="Revenue" value={rev} strong />
             <Line label="Cost of revenue" value={-cogs} indent />
             <Line label="Gross profit" value={gross} strong />
@@ -190,7 +188,7 @@ export function MoneyView() {
             <Line label="Net profit" value={net} strong tone={net < 0 ? 'down' : net > 0 ? 'up' : undefined} />
           </Panel>
 
-          <Panel title="Balance sheet" sub="As of today, all companies">
+          <Panel title="Balance sheet" sub="As of today, all companies" className="h-full">
             <Line label="Total assets" value={b.totalAssets} strong />
             <Line label="Cash" value={b.totalCashBalance} indent />
             <Line label="Total liabilities" value={b.totalLiabilities} strong />
@@ -198,16 +196,6 @@ export function MoneyView() {
             <p className={`text-[12.5px] mt-3 ${balances ? t.muted : t.down}`}>
               {balances ? 'Assets equal liabilities plus equity.' : `Off by ${usd(b.totalAssets - b.totalLiabilities - b.totalEquity)}. Rebuilding the balance sheets usually fixes this.`}
             </p>
-          </Panel>
-
-          <Panel title="Health" sub="With what each number means">
-            <Ratio label="Cash runway" value={runway != null ? `${runway.toFixed(runway < 10 ? 1 : 0)} months` : burn.loading ? '…' : burn.burn != null ? 'Not burning' : '–'}
-              note={burn.burn == null ? 'Needs the last three months of books.' : burn.burn > 0 ? `Cash today over the average net burn of ${usd(burn.burn)} a month (${lastMonths}).` : `Revenue covered expenses on average, ${lastMonths}.`}
-              state={runway == null ? (burn.burn != null && burn.burn <= 0 ? 'ok' : 'none') : runway < 6 ? 'bad' : runway < 12 ? 'warn' : 'ok'} />
-            <Ratio label="Gross margin" value={grossM != null ? pct1(grossM) : '–'} note="Revenue left after the direct cost of delivering it." state={grossM == null ? 'none' : grossM < 40 ? 'warn' : 'ok'} />
-            <Ratio label="Operating margin" value={opM != null ? pct1(opM) : '–'} note="What is left after running costs too." state={opM == null ? 'none' : opM < 0 ? 'bad' : opM < 10 ? 'warn' : 'ok'} />
-            <Ratio label="Assets to liabilities" value={al != null ? `${al.toFixed(2)}x` : '–'} note="Above 1.5x is comfortable. The classic dashboard calls this the current ratio." state={al == null ? 'none' : al < 1 ? 'bad' : al < 1.5 ? 'warn' : 'ok'} />
-            <Ratio label="Equity share of assets" value={eq != null ? pct1(eq) : '–'} note="How much of what the companies own is not owed to anyone." state={eq == null ? 'none' : eq < 10 ? 'warn' : 'ok'} />
           </Panel>
         </div>
       </>
