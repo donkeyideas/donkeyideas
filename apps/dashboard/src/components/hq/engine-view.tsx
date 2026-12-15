@@ -31,7 +31,7 @@ function LiveConnections() {
                   <td className={`py-2 px-2 border-b whitespace-nowrap ${t.line}`}>
                     <span className="inline-flex items-center gap-1.5"><Mark kind={c.state === 'ok' ? 'ok' : c.state === 'error' ? 'bad' : 'unknown'} />{c.state === 'ok' ? 'Connected' : c.state === 'error' ? 'Error' : 'Not set up'}</span>
                   </td>
-                  <td className={`py-2 px-2 border-b ${t.line}`}>{c.setting ? <code className="text-[12px]">{c.setting}</code> : <span className={t.muted}>Add <code className="text-[12px]">{c.needs}</code></span>}</td>
+                  <td className={`py-2 px-2 border-b ${t.line}`}>{c.setting ? <code className="text-[13px]">{c.setting}</code> : <span className={t.muted}>Add <code className="text-[13px]">{c.needs}</code></span>}</td>
                   <td className={`py-2 px-2 border-b ${t.line} ${c.state === 'error' ? t.down : t.muted}`}>{c.detail}{c.ms != null && c.state === 'ok' ? `, ${c.ms} ms` : ''}</td>
                 </tr>
               ))}
@@ -114,7 +114,7 @@ export function EngineView() {
                   return (
                     <tr key={p.key}>
                       <td className={`py-2 px-2 border-b font-semibold ${t.line} ${t.text}`}>{p.name}</td>
-                      <td className={`py-2 px-2 border-b ${t.line}`}>{p.data === 'live' ? <span className="inline-flex items-center gap-1.5"><Mark kind="ok" />Connected</span> : p.data === 'error' ? <span className="inline-flex items-center gap-1.5"><Mark kind="bad" />Error</span> : <span className={t.muted}>Set <code className="text-[12px]">{env}</code></span>}</td>
+                      <td className={`py-2 px-2 border-b ${t.line}`}>{p.data === 'live' ? <span className="inline-flex items-center gap-1.5"><Mark kind="ok" />Connected</span> : p.data === 'error' ? <span className="inline-flex items-center gap-1.5"><Mark kind="bad" />Error</span> : <span className={t.muted}>Set <code className="text-[13px]">{env}</code></span>}</td>
                       <td className={`py-2 px-2 border-b ${t.line}`}>{cell('site')}</td>
                       <td className={`py-2 px-2 border-b ${t.line}`}>{cell('domain')}</td>
                       <td className={`py-2 px-2 border-b ${t.line}`}>{cell('deploy')}</td>

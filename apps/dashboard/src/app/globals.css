@@ -223,3 +223,13 @@ body {
   scrollbar-width: thin;
   scrollbar-color: #94948a #e5e5d4;
 }
+
+/* One typeface across the dashboard. Code, keys, IDs and SQL use the page's own
+   font instead of a monospace one (Classic and HQ alike). */
+code,
+kbd,
+pre,
+samp,
+.font-mono {
+  font-family: inherit !important;
+}
