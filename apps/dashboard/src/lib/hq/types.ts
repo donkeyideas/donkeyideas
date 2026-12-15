@@ -27,6 +27,7 @@ export interface HqItem {
 export interface HqProject {
   key: string;
   name: string;
+  companyMatch?: string; // matches the dashboard Company name (case-insensitive contains)
   kind: string;
   what: string;
   stage: 'released' | 'workshop' | 'on-hold';

@@ -107,7 +107,8 @@ export class PgTableReader implements TableReader {
       this.client = new Client({
         connectionString: this.conn,
         ssl: /localhost|127\.0\.0\.1/.test(this.conn) ? undefined : { rejectUnauthorized: false },
-        statement_timeout: 15_000,
+        // No statement_timeout startup parameter: transaction poolers
+        // (pgbouncer, Supavisor on 6543) reject it. Set per transaction below.
         query_timeout: 20_000,
         connectionTimeoutMillis: 10_000,
       });
@@ -134,6 +135,7 @@ export class PgTableReader implements TableReader {
     // transaction pooler, which resets session state between transactions).
     await c.query('BEGIN READ ONLY');
     try {
+      await c.query("SET LOCAL statement_timeout = '15s'");
       const res = await c.query(text, params);
       await c.query('COMMIT');
       return res.rows as Record<string, unknown>[];

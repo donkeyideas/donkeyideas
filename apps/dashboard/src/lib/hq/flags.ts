@@ -155,6 +155,7 @@ export function build(metrics: ProjectMetrics[], watch: Map<string, Watch>): Bui
     projects.push({
       key: cfg.key,
       name: cfg.displayName,
+      companyMatch: cfg.companyNameMatch,
       kind: cfg.kind || '',
       what: cfg.what || '',
       stage,

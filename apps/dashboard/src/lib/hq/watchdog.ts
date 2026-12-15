@@ -7,6 +7,7 @@
 // Every check is fail-soft: a check that cannot run says "unknown", never throws.
 import type { HealthCheck } from '@/lib/hq/sources/types';
 import { enabledProducts, siteFor, type ProductConfig } from '@/lib/hq/sources/config';
+import { credsSource } from '@/lib/hq/sources/readers';
 
 const TIMEOUT = 10_000;
 
@@ -35,16 +36,46 @@ export async function checkSite(url: string): Promise<SiteResult> {
   }
 }
 
-export async function domainExpiry(domain: string): Promise<Date | null> {
-  try {
-    const res = await timed((signal) => fetch(`https://rdap.org/domain/${encodeURIComponent(domain)}`, { signal, cache: 'no-store', headers: { accept: 'application/rdap+json' } }));
-    if (!res.ok) return null;
-    const j: any = await res.json();
-    const ev = (j?.events || []).find((e: any) => /expiration/i.test(e?.eventAction || ''));
-    return ev?.eventDate ? new Date(ev.eventDate) : null;
-  } catch {
-    return null;
+// RDAP: ask the domain's own registry (IANA bootstrap list, e.g. Verisign for
+// .com) and fall back to rdap.org. rdap.org alone rate-limits a burst of
+// lookups, which left every domain "Unknown".
+let rdapBootstrap: Promise<Record<string, string>> | null = null;
+
+async function rdapBase(tld: string): Promise<string | null> {
+  if (!rdapBootstrap) {
+    rdapBootstrap = timed((signal) => fetch('https://data.iana.org/rdap/dns.json', { signal, cache: 'no-store' }))
+      .then((r) => (r.ok ? r.json() : { services: [] }))
+      .then((j: any) => {
+        const map: Record<string, string> = {};
+        for (const [tlds, urls] of j?.services || []) {
+          const url = (urls as string[]).find((u) => u.startsWith('https://')) || (urls as string[])[0];
+          for (const t of tlds as string[]) map[t.toLowerCase()] = url;
+        }
+        return map;
+      })
+      .catch(() => ({}));
   }
+  const map = await rdapBootstrap;
+  if (!Object.keys(map).length) rdapBootstrap = null; // retry next run
+  return map[tld] || null;
+}
+
+export async function domainExpiry(domain: string): Promise<Date | null> {
+  const d = domain.toLowerCase().replace(/^www\./, '');
+  const base = await rdapBase(d.split('.').pop() || '');
+  const urls = [base ? `${base.replace(/\/?$/, '/')}domain/${encodeURIComponent(d)}` : null, `https://rdap.org/domain/${encodeURIComponent(d)}`].filter(Boolean) as string[];
+  for (const url of urls) {
+    try {
+      const res = await timed((signal) => fetch(url, { signal, cache: 'no-store', headers: { accept: 'application/rdap+json, application/json' } }));
+      if (!res.ok) continue;
+      const j: any = await res.json();
+      const ev = (j?.events || []).find((e: any) => /expiration/i.test(e?.eventAction || ''));
+      if (ev?.eventDate) return new Date(ev.eventDate);
+    } catch {
+      /* try the next source */
+    }
+  }
+  return null;
 }
 
 const gh = (path: string) =>
@@ -114,7 +145,9 @@ export async function supabaseStatuses(): Promise<Map<string, string>> {
 export function refFromConnection(conn: string | undefined): string | null {
   if (!conn) return null;
   const m = conn.match(/^postgres(?:ql)?:\/\/[^.:@/]+\.([a-z0-9]{20})[:@]/) || conn.match(/@db\.([a-z0-9]{20})\.supabase\.co/);
-  return m ? m[1] : null;
+  if (m) return m[1];
+  const u = conn.match(/^https:\/\/([a-z0-9]{20})\.supabase\.co/);
+  return u ? u[1] : null;
 }
 
 export interface Watch {
@@ -180,7 +213,8 @@ export async function watchProduct(p: ProductConfig, supa: Map<string, string>):
     health.push({ key: 'git', label: 'Version control', state: 'warn', detail: 'Not in git: no history and no off-machine backup' });
   }
 
-  const ref = refFromConnection(process.env[`HQ_DB_${(p.credsKey || p.key).toUpperCase().replace(/[^A-Z0-9]/g, '_')}`]);
+  const src = credsSource(p.key, p.credsKey);
+  const ref = refFromConnection(src ? process.env[src] : undefined);
   if (ref && supa.has(ref)) {
     const status = supa.get(ref)!;
     const paused = /INACTIVE|PAUSED/i.test(status);

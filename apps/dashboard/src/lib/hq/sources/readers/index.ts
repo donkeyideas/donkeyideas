@@ -46,17 +46,39 @@ export type ProductReader = (creds: ProductCredentials) => Promise<ReaderResult>
 //   3. <KEY>_SUPABASE_URL + _KEY  legacy service-role REST access
 // CREDKEY defaults to the product key; products sharing one database (the
 // Unity games) share one CREDKEY. Returns null when nothing is configured.
-export function credsFor(productKey: string, credsKey?: string): ProductCredentials | null {
+// Names already used in the dashboard's env (and Vercel) for some products,
+// from before HQ. Checked after the HQ_DB_ / <KEY>_ names.
+const ENV_ALIASES: Record<string, { pg?: string[]; supabase?: [string, string][] }> = {
+  argufight: { pg: ['ARGUFIGHT_DB_URL'] },
+  goviral: { supabase: [['GOVIRALL_SUPABASE_URL', 'GOVIRALL_SUPABASE_KEY']] },
+  basktball: { supabase: [['BASKETBALL_SUPABASE_URL', 'BASKETBALL_SUPABASE_KEY']] },
+  buildwrk: { supabase: [['CONSTRUCTION_SUPABASE_URL', 'CONSTRUCTION_SUPABASE_KEY']] },
+  marble: { pg: ['GAME_DATABASE_URL'] }, // the dashboard's own marble-racing admin database
+};
+
+/** Where a product's credentials came from (env var name), for the Engine room. */
+export function credsSource(productKey: string, credsKey?: string): string | null {
   const C = (credsKey || productKey).toUpperCase().replace(/[^A-Z0-9]/g, '_');
   const K = productKey.toUpperCase().replace(/[^A-Z0-9]/g, '_');
-  const ro = process.env[`HQ_DB_${C}`];
-  if (ro) return { type: 'postgres', connectionString: ro };
-  const pg = process.env[`${K}_DATABASE_URL`];
-  if (pg) return { type: 'postgres', connectionString: pg };
-  const url = process.env[`${K}_SUPABASE_URL`];
-  const key = process.env[`${K}_SUPABASE_KEY`];
-  if (url && key) return { type: 'supabase', url, key };
+  const env = process.env;
+  if (env[`HQ_DB_${C}`]) return `HQ_DB_${C}`;
+  if (env[`${K}_DATABASE_URL`]) return `${K}_DATABASE_URL`;
+  if (env[`${K}_SUPABASE_URL`] && env[`${K}_SUPABASE_KEY`]) return `${K}_SUPABASE_URL`;
+  const a = ENV_ALIASES[productKey];
+  for (const v of a?.pg || []) if (env[v]) return v;
+  for (const [u, k] of a?.supabase || []) if (env[u] && env[k]) return u;
   return null;
+}
+
+export function credsFor(productKey: string, credsKey?: string): ProductCredentials | null {
+  const src = credsSource(productKey, credsKey);
+  if (!src) return null;
+  const env = process.env;
+  if (src.endsWith('_SUPABASE_URL')) {
+    const keyVar = src.replace(/_URL$/, '_KEY');
+    return { type: 'supabase', url: env[src]!, key: env[keyVar]! };
+  }
+  return { type: 'postgres', connectionString: env[src]! };
 }
 
 /** Which env var HQ reads for a product, for the Engine room and the checklist. */

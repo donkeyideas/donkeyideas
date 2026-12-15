@@ -45,7 +45,7 @@ export function sampleReport(): HqReport {
     const r = ROW[p.key] || {};
     const status: HqProject['status'] = ['goviral', 'argufight', 'topviso', 'bettape'].includes(p.key) ? 'needs' : ['julyu', 'marble', 'kamioi'].includes(p.key) ? 'watch' : p.stage === 'workshop' ? 'building' : p.key === 'basktball' ? 'healthy' : 'quiet';
     return {
-      key: p.key, name: p.displayName, kind: p.kind || '', what: p.what || '', stage: p.stage || 'released',
+      key: p.key, name: p.displayName, companyMatch: p.companyNameMatch, kind: p.kind || '', what: p.what || '', stage: p.stage || 'released',
       group: p.stage === 'workshop' ? 'workshop' : ['argufight', 'goviral', 'marble'].includes(p.key) ? 'live' : 'quiet',
       status, line: r.line || '', take: r.take || r.line || '', unit: p.unit || 'Signups',
       new7, prev7, delta: new7 != null && prev7 && Math.max(new7, prev7) >= 10 ? ((new7 - prev7) / prev7) * 100 : null,
