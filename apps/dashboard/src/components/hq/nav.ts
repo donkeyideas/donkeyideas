@@ -109,7 +109,12 @@ export function allPages(): { name: string; href: string; group: string }[] {
 }
 
 /** Does this dashboard Company belong to this project? */
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 export function companyFor<T extends { name: string }>(companies: T[], match: string | undefined, projectName: string): T | null {
-  const m = (match || projectName).toLowerCase();
-  return companies.find((c) => c.name.toLowerCase().includes(m)) || companies.find((c) => c.name.toLowerCase() === projectName.toLowerCase()) || null;
+  const p = squash(projectName);
+  const m = squash(match || projectName);
+  return companies.find((c) => squash(c.name) === p)
+    || companies.find((c) => squash(c.name).includes(p) || (squash(c.name).length >= 4 && p.includes(squash(c.name))))
+    || (m ? companies.find((c) => squash(c.name).includes(m)) : undefined)
+    || null;
 }

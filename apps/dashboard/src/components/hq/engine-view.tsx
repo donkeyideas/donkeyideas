@@ -3,7 +3,42 @@
 import Link from 'next/link';
 import { useHq } from './use-hq';
 import { RunStrip } from './today-view';
-import { useTone, Mark, Panel, SampleBanner, nyTime } from './ui';
+import { useTone, Mark, Panel, SampleBanner, Btn, nyTime } from './ui';
+import { useConnections } from './use-connections';
+
+function LiveConnections() {
+  const t = useTone();
+  const { data, checking, error, recheck } = useConnections();
+  const ok = data ? data.checks.filter((c) => c.state === 'ok').length : 0;
+  return (
+    <Panel
+      title="Databases, checked just now"
+      sub={data ? `${ok} of ${data.checks.length} answer right now. Checked at ${nyTime(data.checkedAt)}, read-only. This does not need a run.` : checking ? 'Checking each database…' : 'Not checked yet.'}
+      right={<Btn small onClick={recheck} disabled={checking}>{checking ? 'Checking…' : 'Check again'}</Btn>}
+    >
+      {error && <p className={`text-[13.5px] ${t.down}`}>The check failed: {error}</p>}
+      {data && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-[13.5px]">
+            <thead><tr className={`text-left ${t.muted}`}>{['Project', 'Status', 'Setting used', 'What happened'].map((h) => <th key={h} className={`font-medium py-2 px-2 border-b ${t.line}`}>{h}</th>)}</tr></thead>
+            <tbody>
+              {data.checks.map((c) => (
+                <tr key={c.project}>
+                  <td className={`py-2 px-2 border-b font-semibold ${t.line} ${t.text}`}>{c.name}</td>
+                  <td className={`py-2 px-2 border-b whitespace-nowrap ${t.line}`}>
+                    <span className="inline-flex items-center gap-1.5"><Mark kind={c.state === 'ok' ? 'ok' : c.state === 'error' ? 'bad' : 'unknown'} />{c.state === 'ok' ? 'Connected' : c.state === 'error' ? 'Error' : 'Not set up'}</span>
+                  </td>
+                  <td className={`py-2 px-2 border-b ${t.line}`}>{c.setting ? <code className="text-[12px]">{c.setting}</code> : <span className={t.muted}>Add <code className="text-[12px]">{c.needs}</code></span>}</td>
+                  <td className={`py-2 px-2 border-b ${t.line} ${c.state === 'error' ? t.down : t.muted}`}>{c.detail}{c.ms != null && c.state === 'ok' ? `, ${c.ms} ms` : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
 
 const SCHEDULE: [string, string][] = [
   ['Every day, 6:00 AM', 'Morning briefing for every project, emailed. On Sundays it is the weekly deep dive on the stronger model.'],
@@ -26,6 +61,10 @@ export function EngineView() {
       <div className="pt-4 pb-6">
         <h1 className={`font-serif italic text-[44px] leading-tight ${t.text}`}>Engine room</h1>
         <p className={`mt-1 ${t.muted}`}>How the agent runs, what it can see, and what it costs.</p>
+      </div>
+
+      <div className="mb-5">
+        <LiveConnections />
       </div>
 
       <Panel title="Last run, step by step" sub={`${report.kind} run at ${nyTime(report.runAt)}, ${(report.run.durationMs / 1000).toFixed(0)} seconds.`}>
@@ -58,7 +97,7 @@ export function EngineView() {
       </div>
 
       <div className="mt-5">
-        <Panel title="What it can see" sub={`${report.coverage.withData} of ${report.coverage.projects} projects have a working database login.`}>
+        <Panel title="What the last run could see" sub={`${report.coverage.withData} of ${report.coverage.projects} projects have a working database login.`}>
           <div className="overflow-x-auto">
             <table className="w-full text-[13.5px]">
               <thead><tr className={`text-left ${t.muted}`}>{['Project', 'Database', 'Site', 'Domain', 'Deploys', 'Git'].map((h) => <th key={h} className={`font-medium py-2 px-2 border-b ${t.line}`}>{h}</th>)}</tr></thead>

@@ -5,6 +5,7 @@ import { useHq, itemHidden } from './use-hq';
 import { useTone, Mark, StatusLabel, Sparkline, Panel, Btn, Facts, SampleBanner, Delta, fmt, usd, ago, nyTime, nyDay, projectName, STATUS } from './ui';
 import type { HqItem, HqProject, HqReport } from '@/lib/hq/types';
 import { useMoney, monthKey, monthLabel } from './use-money';
+import { useConnections } from './use-connections';
 
 const ORDER = { needs: 0, watch: 1, healthy: 2, quiet: 3, building: 4 } as const;
 const HEAD = ['Nothing needs', 'One thing needs', 'Two things need', 'Three things need'];
@@ -12,11 +13,19 @@ const HEAD = ['Nothing needs', 'One thing needs', 'Two things need', 'Three thin
 export function RunStrip() {
   const t = useTone();
   const { report, running, runNow, error } = useHq();
+  const { data: live } = useConnections();
+  const answering = live ? live.checks.filter((c) => c.state === 'ok').length : 0;
+  const stale = !!report && !report.sample && !!live && answering > report.coverage.withData;
   return (
     <div className="flex items-center justify-end gap-3 flex-wrap text-[12.5px]">
-      {error && <span className={t.down}>{error}</span>}
-      {report && !report.sample && <span className={t.muted}>Agent last ran {nyTime(report.runAt)}{report.run.model ? '' : ', without the model'}</span>}
-      <Btn onClick={runNow} disabled={running}>{running ? 'Running, about 2 minutes' : 'Run the agent now'}</Btn>
+      {error && <span className={t.down}>Run failed: {error}</span>}
+      {stale && !running && (
+        <span className={`font-semibold ${t.text}`}>
+          {answering} databases answer now, {report!.coverage.withData} at the last run. Run the agent to read them.
+        </span>
+      )}
+      {report && !report.sample && !stale && <span className={t.muted}>Agent last ran {nyTime(report.runAt)}{report.run.model ? '' : ', without the model'}</span>}
+      <Btn onClick={runNow} disabled={running} primary={stale}>{running ? 'Running, about 2 minutes' : 'Run the agent now'}</Btn>
     </div>
   );
 }

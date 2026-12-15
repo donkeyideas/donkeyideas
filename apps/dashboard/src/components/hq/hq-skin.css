@@ -38,40 +38,40 @@
 }
 
 .hq-skin.hq-dark {
-  --hq-bg: linear-gradient(180deg, #1D1814 0%, #15110E 100%);
-  --hq-bg-solid: #1A1512;
-  --hq-card: #251F1A;
-  --hq-well: #2E2620;
-  --hq-raised: #2B241E;
-  --hq-ink: #F1E8DA;
-  --hq-muted: rgba(241, 232, 218, 0.7);
-  --hq-faint: rgba(241, 232, 218, 0.48);
-  --hq-line: rgba(241, 232, 218, 0.12);
-  --hq-line-strong: rgba(241, 232, 218, 0.22);
-  --hq-terra: #D9714A;
-  --hq-terra-ink: #EE8D66;
-  --hq-terra-wash: rgba(217, 113, 74, 0.17);
-  --hq-ochre: #D6A640;
-  --hq-ochre-wash: rgba(214, 166, 64, 0.16);
-  --hq-sage: #8DB386;
-  --hq-sage-ink: #A2C79A;
-  --hq-sage-wash: rgba(141, 179, 134, 0.16);
-  --hq-blue: #74ADDB;
-  --hq-blue-wash: rgba(116, 173, 219, 0.16);
-  --hq-plum: #C58FB8;
-  --hq-plum-wash: rgba(197, 143, 184, 0.16);
-  --hq-taupe: #A8998A;
-  --hq-shadow: 0 18px 34px -24px rgba(0, 0, 0, 0.85);
-  --hq-shadow-lift: 0 26px 44px -18px rgba(0, 0, 0, 0.9);
-  --hq-backdrop: rgba(0, 0, 0, 0.55);
-  --hq-list: #1F1A16;
-  --hq-on-color: #1A1512;
+  --hq-bg: #0A0A0A;
+  --hq-bg-solid: #0A0A0A;
+  --hq-card: #141414;
+  --hq-well: #1D1D1D;
+  --hq-raised: #1A1A1A;
+  --hq-ink: #F4F1EC;
+  --hq-muted: rgba(244, 241, 236, 0.66);
+  --hq-faint: rgba(244, 241, 236, 0.45);
+  --hq-line: rgba(255, 255, 255, 0.1);
+  --hq-line-strong: rgba(255, 255, 255, 0.19);
+  --hq-terra: #E0764E;
+  --hq-terra-ink: #F08E68;
+  --hq-terra-wash: rgba(224, 118, 78, 0.16);
+  --hq-ochre: #D9A843;
+  --hq-ochre-wash: rgba(217, 168, 67, 0.15);
+  --hq-sage: #86B37E;
+  --hq-sage-ink: #9CC994;
+  --hq-sage-wash: rgba(134, 179, 126, 0.15);
+  --hq-blue: #6EA8DA;
+  --hq-blue-wash: rgba(110, 168, 218, 0.15);
+  --hq-plum: #C892BC;
+  --hq-plum-wash: rgba(200, 146, 188, 0.15);
+  --hq-taupe: #8E8A84;
+  --hq-shadow: 0 1px 0 rgba(255, 255, 255, 0.03), 0 18px 34px -24px rgba(0, 0, 0, 0.9);
+  --hq-shadow-lift: 0 26px 44px -18px rgba(0, 0, 0, 0.95);
+  --hq-backdrop: rgba(0, 0, 0, 0.6);
+  --hq-list: #111111;
+  --hq-on-color: #0A0A0A;
   color-scheme: dark;
 }
 
 /* Page background behind everything (overscroll, short pages). */
 html:has(.hq-skin.hq-light) body { background: #E9DECD; }
-html:has(.hq-skin.hq-dark) body { background: #17130F; }
+html:has(.hq-skin.hq-dark) body { background: #0A0A0A; }
 
 .hq-skin .font-serif { font-family: var(--font-hq-serif), 'Iowan Old Style', 'Palatino Linotype', Georgia, serif; }
 .hq-skin ::selection { background: var(--hq-terra-wash); }
