@@ -78,7 +78,7 @@ export const PRODUCTS: ProductConfig[] = [
   {
     key: 'bettape', displayName: 'Bet Tape', archetype: 'consumer-viral', companyNameMatch: 'bet tape',
     beaconEnvKey: 'BEACON_URL_BETTAPE', enabled: true,
-    stage: 'released', kind: 'Consumer app', what: 'Bet tracker with auto-grading. Repo: Betting Log',
+    stage: 'workshop', kind: 'Consumer app', what: 'Bet tracker with auto-grading. Not launched yet. Repo: Betting Log',
     site: null, siteEnv: 'HQ_SITE_BETTAPE', domain: 'parlaycast.com', repo: null,
     localPath: 'C:\\Users\\beltr\\Betting Log', unit: 'Signups',
     note: 'Also called TicketWatch / Parlay Cast. Not in git yet.',
@@ -204,7 +204,7 @@ export const PRODUCT_CONTEXT: Record<string, ProductContext> = {
   jetdale: { thesis: 'A pre-launch AI project tool. Judge on waitlist / early instrumentation, not traction it cannot have yet.', primaryMetric: 'waitlist', domain: 'https://jetdale.com' },
   julyu: { thesis: 'A pre-launch grocery price-comparison app. Judge on waitlist / signup momentum.', primaryMetric: 'waitlist', domain: 'https://julyu.com' },
   kamioi: { thesis: 'An early regulated FINTECH (round-up investing). Success = funded accounts (first transaction), demos, trust milestones — low volume, high value. Dormancy is not death for an early fintech.', primaryMetric: 'revenue', domain: 'https://kamioi.com' },
-  bettape: { thesis: 'A consumer bet-tracking app (web + iPhone + widgets) with automatic grading. Success = signups, tickets logged, Pro upgrades. The grader must keep settling bets.', primaryMetric: 'engagement' },
+  bettape: { thesis: 'A consumer bet-tracking app (web + iPhone + widgets) with automatic grading, not launched yet. Judge on readiness and whether the grader keeps settling bets, not on users.', primaryMetric: 'engagement' },
   'hold-the-mountain': { thesis: 'An unreleased Unity mobile game in release prep. Judge on build readiness and crash reports, never on players.', primaryMetric: 'installs' },
   'underworld-kings': { thesis: 'An unreleased Unity mobile game in active development. Judge on build readiness and crash reports.', primaryMetric: 'installs' },
   'keel-krush': { thesis: 'An unreleased Unity mobile game, on hold. Judge on build readiness and crash reports.', primaryMetric: 'installs' },
