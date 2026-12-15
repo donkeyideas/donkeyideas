@@ -68,7 +68,9 @@ export const marbleReader: ProductReader = async (creds: ProductCredentials): Pr
       key: 'admob-sync',
       label: 'Ad revenue sync',
       state: hours == null ? 'unknown' : hours > 60 ? 'warn' : 'ok',
-      detail: hours == null ? 'Never synced' : `Last synced ${Math.round(hours)} h ago`,
+      detail: hours == null ? 'Never synced'
+        : hours < 48 ? `Last synced ${Math.round(hours)} h ago`
+        : `Last synced ${at!.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' })}, ${Math.round(hours / 24)} days ago`,
       since: at ? at.toISOString() : null,
     });
   } catch (e) { errors.push(`admob: ${msg(e)}`); }

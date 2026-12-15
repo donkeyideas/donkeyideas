@@ -7,7 +7,7 @@
 // that was not in the input is dropped, so the model cannot invent an alert.
 import { contextFor } from '@/lib/hq/sources/config';
 import type { ReaderExtras } from '@/lib/hq/sources/types';
-import { callClaude, type Tool } from './claude';
+import { callClaude, type Tool, type Msg, type Block } from './claude';
 import type { HqItem, HqProject, RunKind } from './types';
 
 const SYSTEM = `You write the morning briefing for Alain Beltran, solo founder of Donkey Ideas, a venture studio with about sixteen products. He is a 20-year finance executive and very technical. He reads this before work.
@@ -117,17 +117,39 @@ export interface BrainOut {
 }
 
 export async function writeBriefing(opts: { userId: string; model: string; kind: RunKind; input: ReturnType<typeof briefingInput> }): Promise<BrainOut> {
-  const res = await callClaude({
+  // Sonnet 5.5 and Opus 5.5 reject forced tool use (tool_choice "tool"/"any"),
+  // so the tool is offered with tool_choice "auto" and the prompt asks for it.
+  // If the model answers in text anyway, it is asked once more to use the tool.
+  const base = {
     model: opts.model,
     userId: opts.userId,
     endpoint: opts.kind === 'weekly' ? 'hq-weekly' : 'hq-briefing',
-    system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
-    messages: [{ role: 'user', content: `Today's data as JSON. Write the briefing with the write_briefing tool.${opts.kind === 'weekly' ? ' It is Sunday: also fill "weekly".' : ''}\n\n${JSON.stringify(opts.input)}` }],
+    system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }] as Block[],
     tools: [TOOL],
-    toolChoice: { type: 'tool', name: 'write_briefing' },
-    maxTokens: opts.kind === 'weekly' ? 8000 : 5000,
-  });
-  const call = res.content.find((b) => b.type === 'tool_use') as { input: any } | undefined;
+    toolChoice: { type: 'auto' as const },
+    maxTokens: opts.kind === 'weekly' ? 16000 : 12000, // room for the model's own thinking
+  };
+  const messages: Msg[] = [{
+    role: 'user',
+    content: `Today's data as JSON. Reply only by calling the write_briefing tool, once, with the whole briefing. Do not reply in plain text.${opts.kind === 'weekly' ? ' It is Sunday: also fill "weekly".' : ''}\n\n${JSON.stringify(opts.input)}`,
+  }];
+  let res = await callClaude({ ...base, messages });
+  let spent = { cost: res.cost, usage: { ...res.usage } };
+  let call = res.content.find((b) => b.type === 'tool_use') as { input: any } | undefined;
+  if (!call) {
+    messages.push({ role: 'assistant', content: res.content }, { role: 'user', content: 'Call the write_briefing tool now with the full briefing. No text.' });
+    res = await callClaude({ ...base, messages });
+    spent = {
+      cost: spent.cost + res.cost,
+      usage: {
+        input_tokens: spent.usage.input_tokens + res.usage.input_tokens,
+        output_tokens: spent.usage.output_tokens + res.usage.output_tokens,
+        cache_creation_input_tokens: (spent.usage.cache_creation_input_tokens || 0) + (res.usage.cache_creation_input_tokens || 0),
+        cache_read_input_tokens: (spent.usage.cache_read_input_tokens || 0) + (res.usage.cache_read_input_tokens || 0),
+      },
+    };
+    call = res.content.find((b) => b.type === 'tool_use') as { input: any } | undefined;
+  }
   if (!call) throw new Error('model returned no briefing');
   const out = call.input || {};
   const known = new Set(opts.input.items.map((i) => i.id));
@@ -159,8 +181,8 @@ export async function writeBriefing(opts: { userId: string; model: string; kind:
   return {
     ranked, items, projects, recommendations, weekly,
     model: res.model,
-    tokensIn: res.usage.input_tokens + (res.usage.cache_creation_input_tokens || 0) + (res.usage.cache_read_input_tokens || 0),
-    tokensOut: res.usage.output_tokens,
-    cost: res.cost,
+    tokensIn: spent.usage.input_tokens + (spent.usage.cache_creation_input_tokens || 0) + (spent.usage.cache_read_input_tokens || 0),
+    tokensOut: spent.usage.output_tokens,
+    cost: spent.cost,
   };
 }
