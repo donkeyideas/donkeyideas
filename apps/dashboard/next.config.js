@@ -59,6 +59,25 @@ const nextConfig = {
       { source: '/ventures', destination: '/#ledger', permanent: true },
     ];
   },
+  // Game sites on their own subdomain, Supercell style (boombeach.supercell.com): boombattalion.donkeyideas.com serves
+  // the same pages as donkeyideas.com/games/boom-battalion (both keep working, so the App Store links never break).
+  // Needs the domain added to this Vercel project (Settings > Domains).
+  async rewrites() {
+    const host = [{ type: 'host', value: 'boombattalion.donkeyideas.com' }];
+    return {
+      beforeFiles: [
+        // Underworld Kings on its own subdomain too (17 Dec): underworldkings.donkeyideas.com
+        { source: '/', has: [{ type: 'host', value: 'underworldkings.donkeyideas.com' }], destination: '/games/underworld-kings' },
+        { source: '/privacy', has: [{ type: 'host', value: 'underworldkings.donkeyideas.com' }], destination: '/games/underworld-kings/privacy' },
+        { source: '/support', has: [{ type: 'host', value: 'underworldkings.donkeyideas.com' }], destination: '/games/underworld-kings/support' },
+        { source: '/terms', has: [{ type: 'host', value: 'underworldkings.donkeyideas.com' }], destination: '/games/underworld-kings/terms' },
+        { source: '/', has: host, destination: '/games/boom-battalion' },
+        { source: '/privacy', has: host, destination: '/games/boom-battalion/privacy' },
+        { source: '/support', has: host, destination: '/games/boom-battalion/support' },
+        { source: '/terms', has: host, destination: '/games/boom-battalion/terms' },
+      ],
+    };
+  },
   // Allow external images from any domain
   images: {
     remotePatterns: [
