@@ -75,6 +75,7 @@ const nextConfig = {
         { source: '/privacy', has: host, destination: '/games/boom-battalion/privacy' },
         { source: '/support', has: host, destination: '/games/boom-battalion/support' },
         { source: '/terms', has: host, destination: '/games/boom-battalion/terms' },
+        { source: '/delete-data', has: host, destination: '/games/boom-battalion/delete-data' },
       ],
     };
   },
